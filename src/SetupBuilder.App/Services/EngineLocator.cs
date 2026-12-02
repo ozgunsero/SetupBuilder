@@ -25,7 +25,7 @@ public static class EngineLocator
         foreach (var candidate in EnumerateCandidates())
             if (File.Exists(candidate)) return Path.GetFullPath(candidate);
 
-        return null;
+        return EmbeddedBundleExtractor.GetEnginePath();
     }
 
     private static IEnumerable<string> EnumerateCandidates()

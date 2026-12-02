@@ -150,10 +150,11 @@ public sealed partial class ThemeViewModel : ObservableObject
             if (!File.Exists(Path.Combine(dizin.FullName, "SetupBuilder.sln"))) continue;
 
             var aday = Path.Combine(dizin.FullName, "assets", "temalar");
-            return Directory.Exists(aday) ? aday : null;
+            if (Directory.Exists(aday)) return aday;
+            break;
         }
 
-        return null;
+        return EmbeddedBundleExtractor.GetThemesDirectory();
     }
 
     /// <summary>Hazır arka planın tam yolunu verir; yoksa boş metin.</summary>

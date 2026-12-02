@@ -33,4 +33,13 @@
     <Resource Include="Assets\logo.png" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(BundlePortableAssets)' == 'true'">
+    <EmbeddedResource Include="..\..\artifacts\engine\win-x64\InstallerEngine.exe"
+                      LogicalName="SetupBuilder.Bundle.InstallerEngine.exe" />
+    <EmbeddedResource Include="..\..\assets\uninstall.ico"
+                      LogicalName="SetupBuilder.Bundle.uninstall.ico" />
+    <EmbeddedResource Include="..\..\assets\temalar\*.*"
+                      LogicalName="SetupBuilder.Bundle.temalar.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

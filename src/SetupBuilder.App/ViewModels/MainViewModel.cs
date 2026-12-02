@@ -252,10 +252,11 @@ public sealed partial class MainViewModel : ObservableObject
             if (!File.Exists(Path.Combine(dizin.FullName, "SetupBuilder.sln"))) continue;
 
             var aday = Path.Combine(dizin.FullName, "assets", "uninstall.ico");
-            return File.Exists(aday) ? aday : null;
+            if (File.Exists(aday)) return aday;
+            break;
         }
 
-        return null;
+        return EmbeddedBundleExtractor.GetUninstallIconPath();
     }
 
     [RelayCommand]
