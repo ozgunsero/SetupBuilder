@@ -1,0 +1,17 @@
+<Project>
+  <!-- Tüm projeler için ortak ayarlar. Tek yerden yönetilir. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <NeutralLanguage>tr-TR</NeutralLanguage>
+
+    <!-- Ürün kimliği (About/FileVersion bilgileri) -->
+    <Company>Ozgun Sero</Company>
+    <Product>Custom Installer &amp; Setup Builder</Product>
+    <Version>1.0.0</Version>
+    <Copyright>Copyright (c) 2026</Copyright>
+  </PropertyGroup>
+</Project>

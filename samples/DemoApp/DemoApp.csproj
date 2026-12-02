@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Setup Builder'ı uçtan uca test etmek için kullanılan minik uygulama.
+    BU PROJE SetupBuilder.sln'e DAHİL DEĞİLDİR — bağımsız derlenir.
+
+    Bilerek WinForms: kurulum sonrası "şimdi çalıştır" ve kısayolların
+    gerçekten çalıştığını gözle görebilmek için bir pencere açar.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DemoApp</AssemblyName>
+    <RootNamespace>DemoApp</RootNamespace>
+    <Version>1.4.2</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Paketin alt klasörleri de doğru taşıdığını doğrulamak için
+         çıktıya bir alt klasör + veri dosyası ekliyoruz. -->
+    <Content Include="Assets\readme.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

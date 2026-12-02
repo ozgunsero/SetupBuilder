@@ -1,0 +1,749 @@
+<Window x:Class="SetupBuilder.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:SetupBuilder.App.Views"
+        Title="Custom Installer &amp; Setup Builder"
+        Height="740" Width="920" MinHeight="600" MinWidth="760"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="12">
+
+    <DockPanel>
+
+        <!-- ================= Üst araç çubuğu ================= -->
+        <Border DockPanel.Dock="Top" Background="#F3F3F3" BorderBrush="#DDDDDD" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Margin="10,8">
+                <Button Content="Proje Aç" Command="{Binding OpenProjectCommand}" Padding="12,4" />
+                <Button Content="Projeyi Kaydet" Command="{Binding SaveProjectCommand}" Padding="12,4" Margin="8,0,0,0" />
+                <Separator Margin="12,0" />
+                <Button Content="Doğrula" Command="{Binding ValidateCommand}" Padding="12,4" />
+            </StackPanel>
+        </Border>
+
+        <!-- ================= Alt durum çubuğu ================= -->
+        <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDDDDD" BorderThickness="0,1,0,0">
+            <Grid Margin="10,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <ProgressBar Height="16" Maximum="100" Value="{Binding ProgressValue}" />
+                    <TextBlock Text="{Binding ProgressText}" FontSize="11" Foreground="#666666"
+                               Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <Button Grid.Column="1" Content="Setup.exe Üret"
+                        Command="{Binding BuildCommand}"
+                        Padding="20,6" Margin="12,0,0,0"
+                        Background="#0078D4" Foreground="White" FontWeight="SemiBold" BorderThickness="0" />
+            </Grid>
+        </Border>
+
+        <!-- ================= Sekmeler ================= -->
+        <Grid Margin="10">
+
+            <!--
+                Filigran: tum sekmelerin ARKASINDA, merkezde, cok soluk.
+                Grid icinde ONCE eklendigi icin altta kalir; TabControl
+                arka plani Transparent yapildigi icin de gorunur.
+                IsHitTestVisible=False olmazsa fare tiklamalarini yer.
+
+                Gorunurluk ayari  ->  Opacity
+                    0.06  cok soluk (eski varsayilan)
+                    0.14  varsayilan  - okunakli ama on plani bogmuyor
+                    0.22  belirgin
+                Boyut ayari  ->  Width
+            -->
+            <Image Source="/Assets/logo.png"
+                   Width="520" Stretch="Uniform" Opacity="0.12"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Margin="0,24,0,0"
+                   IsHitTestVisible="False"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+
+            <TabControl Background="Transparent" BorderBrush="#DDDDDD" BorderThickness="1">
+
+            <!-- ========== Ürün ========== -->
+            <TabItem Header="Ürün">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Ürün Kimliği" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="Uygulama adı *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding ProductName, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Text="Yayıncı *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Publisher, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Text="Sürüm *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}" Width="160" HorizontalAlignment="Left" />
+                        <TextBlock Text="1.0, 1.0.0 veya 1.0.0.0 biçiminde." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Ürün kodu (GUID) *" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Yeni GUID" Width="90" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding NewProductCodeCommand}" />
+                            <TextBox Text="{Binding ProductCode, UpdateSourceTrigger=PropertyChanged}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Kaldırma kaydının anahtarıdır. Yükseltmelerde AYNI kalmalıdır; değişirse eski sürüm Program Ekle/Kaldır listesinde asılı kalır." />
+
+                        <TextBlock Text="Açıklama" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Description}" Height="52" AcceptsReturn="True" TextWrapping="Wrap" />
+
+                        <TextBlock Text="Destek adresi (URL)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding HelpLink}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Kaynak &amp; Kurulum ========== -->
+            <TabItem Header="Kaynak &amp; Kurulum">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Kaynak Dosyalar" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="Kaynak klasör *" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseSourceCommand}" />
+                            <TextBox Text="{Binding SourceDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                        </DockPanel>
+                        <TextBlock Text="Bu klasörün TÜM içeriği (alt klasörler dahil) pakete girer." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Ana çalıştırılabilir dosya *" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseMainExecutableCommand}" />
+                            <ComboBox IsEditable="True" ItemsSource="{Binding AvailableExecutables}"
+                                      Text="{Binding MainExecutable, UpdateSourceTrigger=PropertyChanged}" />
+                        </DockPanel>
+                        <TextBlock Text="Kaynak klasöre göreli yol. Kısayollar ve 'şimdi çalıştır' bunu kullanır." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Hariç tutulacak kalıplar" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding ExcludePatterns}" Height="52" AcceptsReturn="True" TextWrapping="Wrap" />
+                        <TextBlock Text="Satır başına bir kalıp. * ve ? desteklenir. Örn: *.pdb" Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Kurulum Hedefi" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="Varsayılan kurulum dizini *" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding DefaultInstallPath, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Jetonlar: {ProgramFiles} {ProgramFilesX86} {LocalAppData} {AppData} {ProgramData} {ProductName} {Publisher}" />
+
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Kapsam" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" />
+                                <TextBlock Text="PerMachine: Program Files + HKLM (yönetici gerekir). PerUser: LocalAppData + HKCU."
+                                           Style="{StaticResource Hint}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Mimari" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Architectures}" SelectedItem="{Binding Architecture}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <CheckBox Content="Kullanıcı kurulum dizinini değiştirebilsin" IsChecked="{Binding AllowUserPathChange}" />
+                        <CheckBox Content="Program Ekle/Kaldır listesine kaydet" IsChecked="{Binding RegisterInAddRemovePrograms}" />
+                        <CheckBox Content="Uninstall.exe oluştur" IsChecked="{Binding CreateUninstaller}" />
+                        <CheckBox Content="Kurulum sonunda 'uygulamayı çalıştır' seçeneği sun" IsChecked="{Binding OfferRunAfterInstall}" />
+                        <CheckBox Content="Mevcut kurulumun üzerine yazmaya izin ver" IsChecked="{Binding AllowOverwriteExisting}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Kısayollar &amp; Lisans ========== -->
+            <TabItem Header="Kısayollar &amp; Lisans">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Kısayollar" Style="{StaticResource SectionHeader}" />
+
+                        <CheckBox Content="Masaüstü kısayolu seçeneğini sun" IsChecked="{Binding OfferDesktopShortcut}" />
+                        <CheckBox Content="   ↳ varsayılan olarak işaretli gelsin"
+                                  IsChecked="{Binding DesktopShortcutDefaultChecked}"
+                                  IsEnabled="{Binding OfferDesktopShortcut}" />
+
+                        <CheckBox Content="Başlat Menüsü kısayolu seçeneğini sun" IsChecked="{Binding OfferStartMenuShortcut}" Margin="0,12,0,0" />
+                        <CheckBox Content="   ↳ varsayılan olarak işaretli gelsin"
+                                  IsChecked="{Binding StartMenuShortcutDefaultChecked}"
+                                  IsEnabled="{Binding OfferStartMenuShortcut}" />
+
+                        <TextBlock Text="Başlat Menüsü klasör adı" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding StartMenuFolderName}" />
+                        <TextBlock Text="Boş bırakılırsa kısayol doğrudan Programlar köküne konur." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Kısayol görünen adı" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding ShortcutDisplayName}" />
+                        <TextBlock Text="Boş bırakılırsa uygulama adı kullanılır." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Kaldırma Kısayolu" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Başlat Menüsüne, uygulama kısayolunun yanına ayırt edici ikonuyla bir Kaldır kısayolu koyar." />
+
+                        <CheckBox Content="Başlat Menüsüne 'Kaldır' kısayolu ekle"
+                                  IsChecked="{Binding CreateUninstallShortcut}" />
+
+                        <TextBlock Text="Kaldırma ikonu (.ico)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Varsayılan" Width="80" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding ResetUninstallIconCommand}"
+                                    IsEnabled="{Binding CreateUninstallShortcut}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseUninstallIconCommand}"
+                                    IsEnabled="{Binding CreateUninstallShortcut}" />
+                            <TextBox Text="{Binding UninstallIconSourcePath}"
+                                     IsEnabled="{Binding CreateUninstallShortcut}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Boş bırakılırsa kısayol Uninstall.exe'nin kendi ikonunu kullanır. Varsayılan, Builder ile gelen kırmızı kaldırma ikonudur." />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="NOT: Uninstall.exe dosyasının KENDİ ikonu Setup.exe ile aynı kalır. Sebebi, üretilmiş bir exe'nin PE kaynaklarını değiştirmenin payload ofsetlerini bozmasıdır; .lnk kısayolları ise hedeften bağımsız ikon taşıyabilir." />
+
+                        <TextBlock Text="Lisans Anlaşması" Style="{StaticResource SectionHeader}" />
+
+                        <CheckBox Content="Lisans adımını göster" IsChecked="{Binding LicenseEnabled}" />
+
+                        <TextBlock Text="Lisans dosyası (.txt / .rtf)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseLicenseCommand}" />
+                            <TextBox Text="{Binding LicenseSourcePath}" IsEnabled="{Binding LicenseEnabled}" />
+                        </DockPanel>
+
+                        <CheckBox Content="Kullanıcı kabul etmeden devam edemesin"
+                                  IsChecked="{Binding LicenseRequireAcceptance}"
+                                  IsEnabled="{Binding LicenseEnabled}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Ekran Görüntüleri ========== -->
+            <TabItem Header="Ekran Görüntüleri">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Sayfa başlıkları -->
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="Tanıtım Sayfası" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,4"
+                                   Text="Buraya görsel eklerseniz sihirbaza, karşılama ekranından hemen sonra bir tanıtım adımı eklenir. Liste boşsa o adım hiç oluşturulmaz." />
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Sayfa başlığı" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding ScreenshotsTitle}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Sayfa açıklaması" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding ScreenshotsSubtitle}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="İkisi de boş bırakılırsa dil paketindeki varsayılan metinler kullanılır." Style="{StaticResource Hint}" />
+                    </StackPanel>
+
+                    <!-- Araç çubuğu -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,8">
+                        <Button Content="Görsel Ekle..." Command="{Binding AddScreenshotsCommand}" Padding="12,4" />
+                        <Button Content="Kaldır" Command="{Binding RemoveScreenshotCommand}" Padding="12,4" Margin="8,0,0,0" />
+                        <Separator Margin="10,0" />
+                        <Button Content="▲ Yukarı" Command="{Binding MoveScreenshotUpCommand}" Padding="10,4" />
+                        <Button Content="▼ Aşağı" Command="{Binding MoveScreenshotDownCommand}" Padding="10,4" Margin="6,0,0,0" />
+                        <Separator Margin="10,0" />
+                        <Button Content="Tümünü Temizle" Command="{Binding ClearScreenshotsCommand}" Padding="10,4" />
+                    </StackPanel>
+
+                    <!-- Liste + önizleme -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="300" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ListBox Grid.Column="0"
+                                 ItemsSource="{Binding Screenshots}"
+                                 SelectedItem="{Binding SelectedScreenshot}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,3">
+                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="#777777"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <TextBlock Text="Seçili görselin altyazısı" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding SelectedScreenshot.Caption, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="Sihirbazda görselin hemen altında gösterilir. Boş bırakabilirsiniz." Style="{StaticResource Hint}" />
+                            </StackPanel>
+
+                            <Border BorderBrush="#DDDDDD" BorderThickness="1" Background="#FAFAFA" Margin="0,0,0,10">
+                                <Image Source="{Binding SelectedScreenshot.SourcePath}"
+                                       Stretch="Uniform" Margin="8" />
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ========== Tema ========== -->
+            <TabItem Header="Tema">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+
+                        <TextBlock Text="Hazır Temalar" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Bir hazır temayı seçip üzerinde istediğiniz değişikliği yapabilirsiniz. Seçim, aşağıdaki renk ve görsel alanlarını topluca doldurur." />
+
+                        <TextBlock Text="Düz renkli" Style="{StaticResource FieldLabel}" />
+                        <WrapPanel>
+                            <Button Content="Mavi (varsayılan)" Command="{Binding Theme.PresetBlueCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Koyu" Command="{Binding Theme.PresetDarkCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Kurumsal" Command="{Binding Theme.PresetCorporateCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Klasik (Wise)" Command="{Binding Theme.PresetClassicCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Kağıt" Command="{Binding Theme.PresetKagitCommand}" Padding="12,5" Margin="0,0,8,8" />
+                        </WrapPanel>
+
+                        <TextBlock Text="Koyu arka plan görselli" Style="{StaticResource FieldLabel}" />
+                        <WrapPanel>
+                            <Button Content="Gece Mavisi" Command="{Binding Theme.PresetGeceMavisiCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Derin Mavi" Command="{Binding Theme.PresetDerinMaviCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Veri Ağı" Command="{Binding Theme.PresetVeriAgiCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Işık İzleri" Command="{Binding Theme.PresetIsikIzleriCommand}" Padding="12,5" Margin="0,0,8,8" />
+                            <Button Content="Mor Ufuk" Command="{Binding Theme.PresetMorUfukCommand}" Padding="12,5" Margin="0,0,8,8" />
+                        </WrapPanel>
+
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Görselli temalar Builder ile birlikte gelen hazır arka planları kullanır ve metin renklerini otomatik olarak açık tona çeker. Kendi görselinizi aşağıdaki 'Tam Ekran Arka Plan' bölümünden değiştirebilirsiniz." />
+
+                        <!-- ===== Renkler ===== -->
+                        <TextBlock Text="Renkler" Style="{StaticResource SectionHeader}" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Üst şerit arka planı" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.HeaderBackground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.HeaderBackground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Üst şerit başlık rengi" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.HeaderTitleColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.HeaderTitleColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Üst şerit açıklama rengi" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.HeaderSubtitleColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.HeaderSubtitleColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="İçerik arka planı" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.WindowBackground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.WindowBackground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Gövde metni" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.BodyTextColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.BodyTextColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="İkincil / ipucu metni" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.MutedTextColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.MutedTextColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Vurgu rengi (ilerleme çubuğu)" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.AccentColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.AccentColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Alt şerit arka planı" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.FooterBackground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.FooterBackground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Ayırıcı çizgi" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.SeparatorColor, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.SeparatorColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Birincil düğme zemini" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.PrimaryButtonBackground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.PrimaryButtonBackground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Birincil düğme yazısı" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.PrimaryButtonForeground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.PrimaryButtonForeground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="İkincil düğme zemini" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.SecondaryButtonBackground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.SecondaryButtonBackground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+
+                                <TextBlock Text="İkincil düğme yazısı" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Width="30" Height="26" Margin="6,0,0,0" BorderBrush="#CCCCCC" BorderThickness="1"
+                                            Background="{Binding Theme.SecondaryButtonForeground, Converter={x:Static views:HexToBrushConverter.Instance}}" />
+                                    <TextBox Text="{Binding Theme.SecondaryButtonForeground, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ===== Görseller ===== -->
+                        <TextBlock Text="Görseller" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="Üst şerit görseli" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Kaldır" Width="60" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding Theme.ClearHeaderImageCommand}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding Theme.BrowseHeaderImageCommand}" />
+                            <TextBox Text="{Binding Theme.HeaderImagePath}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Sihirbazın üst şeridini kaplar. Önerilen boyut: genişlik en az 760 px, yükseklik 150 px civarı." />
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Yerleşim" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Theme.ImageFits}" SelectedItem="{Binding Theme.HeaderImageFit}" Width="120" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Perde yoğunluğu" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.HeaderOverlayOpacity}" Width="70" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4" VerticalAlignment="Bottom">
+                                <CheckBox Content="Metin okunurluğu için görselin üzerine perde çek"
+                                          IsChecked="{Binding Theme.HeaderImageOverlay}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Fotoğraf kullanırsanız perdeyi açık bırakın; yoksa başlık yazısı görselin içinde kaybolur. 0 = perde yok, 100 = tamamen siyah." />
+
+                        <TextBlock Text="Tam Ekran Arka Plan" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Pencerenin TAMAMINI kaplar: üst şerit, içerik ve alt düğme şeridi dahil. Kurulum ekranını tek parça bir görsel hâline getirir." />
+
+                        <TextBlock Text="Arka plan görseli (tüm pencere)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Kaldır" Width="60" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding Theme.ClearFullBackgroundImageCommand}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding Theme.BrowseFullBackgroundImageCommand}" />
+                            <TextBox Text="{Binding Theme.FullBackgroundImagePath}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Önerilen: pencere boyutuyla aynı oranda bir görsel. Varsayılan pencere 760x560 olduğu için 1520x1120 gibi iki katı bir görsel keskin durur." />
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Yerleşim" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Theme.ImageFits}" SelectedItem="{Binding Theme.FullBackgroundImageFit}" Width="120" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Perde yoğunluğu" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.FullBackgroundOverlayOpacity}" Width="70" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4" VerticalAlignment="Bottom">
+                                <CheckBox Content="Üst ve alt şeritler de arka planı göstersin"
+                                          IsChecked="{Binding Theme.TransparentChrome}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Perde, görselin üzerine çekilen koyu katmandır; metinler görselin içinde kaybolmasın diye. 0 = perde yok, 100 = tamamen siyah. Fotoğraf kullanıyorsanız 25-45 arası iyi sonuç verir." />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Onay kutusu kapalıysa görsel yalnızca içerik alanında görünür, şeritler düz renk kalır. Açıkken pencere kesintisiz tek parça görünür ve ayırıcı çizgiler gizlenir." />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="DİKKAT: Koyu bir arka plan seçtiyseniz gövde ve ipucu metin renklerini de açık bir renge çekin, yoksa yazılar okunmaz." />
+
+                        <TextBlock Text="İçerik arka plan görseli" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Kaldır" Width="60" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding Theme.ClearBackgroundImageCommand}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding Theme.BrowseBackgroundImageCommand}" />
+                            <TextBox Text="{Binding Theme.BackgroundImagePath}" />
+                        </DockPanel>
+
+                        <TextBlock Text="Arka plan yerleşimi" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding Theme.ImageFits}" SelectedItem="{Binding Theme.BackgroundImageFit}"
+                                  Width="120" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Dikkat: koyu bir arka plan seçerseniz gövde metni rengini de açık bir renge çekin." />
+
+                        <TextBlock Text="Filigran (sağ alt köşe)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Kaldır" Width="60" Height="26" Margin="6,0,0,0"
+                                    Command="{Binding Theme.ClearWatermarkCommand}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding Theme.BrowseWatermarkCommand}" />
+                            <TextBox Text="{Binding Theme.WatermarkPath}" />
+                        </DockPanel>
+
+                        <!-- ===== Yazı tipleri ===== -->
+                        <TextBlock Text="Yazı Tipleri" Style="{StaticResource SectionHeader}" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Başlık yazı tipi" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" ItemsSource="{Binding Theme.FontFamilies}"
+                                          Text="{Binding Theme.TitleFontFamily, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="Başlık boyutu" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.TitleFontSize}" Width="80" HorizontalAlignment="Left" />
+                                <CheckBox Content="Başlık kalın olsun" IsChecked="{Binding Theme.TitleBold}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Gövde yazı tipi" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" ItemsSource="{Binding Theme.FontFamilies}"
+                                          Text="{Binding Theme.BodyFontFamily, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="Gövde boyutu" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.BodyFontSize}" Width="80" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Yazdığınız yazı tipi hedef bilgisayarda yoksa Segoe UI kullanılır. Yaygın olmayan fontlara güvenmeyin." />
+
+                        <!-- ===== Pencere ve düğmeler ===== -->
+                        <TextBlock Text="Pencere ve Düğmeler" Style="{StaticResource SectionHeader}" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Pencere genişliği" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.WindowWidth}" Width="100" HorizontalAlignment="Left" />
+
+                                <TextBlock Text="Pencere yüksekliği" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.WindowHeight}" Width="100" HorizontalAlignment="Left" />
+
+                                <TextBlock Text="Üst şerit yüksekliği" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.HeaderHeight}" Width="100" HorizontalAlignment="Left" />
+
+                                <CheckBox Content="Üst şeritte ürün ikonunu göster" IsChecked="{Binding Theme.ShowHeaderIcon}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Düğme stili" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Theme.ButtonStyles}" SelectedItem="{Binding Theme.ButtonStyle}" Width="140" HorizontalAlignment="Left" />
+
+                                <TextBlock Text="Köşe yuvarlaklığı" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.ButtonCornerRadius}" Width="100" HorizontalAlignment="Left" />
+
+                                <TextBlock Text="Düğme genişliği" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.ButtonWidth}" Width="100" HorizontalAlignment="Left" />
+
+                                <TextBlock Text="Düğme yüksekliği" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Theme.ButtonHeight}" Width="100" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
+                                   Text="Pencere boyutu 560x420 ile 1400x1000 arasına sınırlandırılır. Değişiklikleri görmek için Setup.exe dosyasını yeniden üretmeniz gerekir." />
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Görünüm ========== -->
+            <TabItem Header="Görünüm">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Sihirbaz Görünümü" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="Pencere başlığı" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding WindowTitle}" />
+                        <TextBlock Text="Boş bırakılırsa '&lt;Uygulama Adı&gt; Kurulumu' üretilir." Style="{StaticResource Hint}" />
+
+                        <TextBlock Text="Vurgu rengi (#RRGGBB)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding AccentColor, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left" />
+
+                        <TextBlock Text="Arayüz dili" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" Width="120" HorizontalAlignment="Left" />
+
+                        <TextBlock Text="Uygulama ikonu (.ico)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseIconCommand}" />
+                            <TextBox Text="{Binding IconSourcePath}" />
+                        </DockPanel>
+                        <TextBlock Text="Sihirbaz penceresi, kısayollar ve Program Ekle/Kaldır ikonu olarak kullanılır." Style="{StaticResource Hint}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="NOT: Setup.exe dosyasının KENDİ ikonu bu değil, Engine şablonunun ikonudur. Onu değiştirmek için SETUP-IKON.bat kullanın." />
+
+                        <TextBlock Text="Karşılama görseli (opsiyonel)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseBannerCommand}" />
+                            <TextBox Text="{Binding BannerSourcePath}" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Derleme ========== -->
+            <TabItem Header="Derleme">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="Çıktı Ayarları" Style="{StaticResource SectionHeader}" />
+
+                        <TextBlock Text="InstallerEngine.exe şablonu *" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseEngineCommand}" />
+                            <TextBox Text="{Binding EngineTemplatePath}" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Engine projesinin publish çıktısı. Otomatik bulunamazsa elle seçin." />
+
+                        <TextBlock Text="Çıktı dosyası (Setup.exe) *" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                    Command="{Binding BrowseOutputCommand}" />
+                            <TextBox Text="{Binding OutputSetupPath}" />
+                        </DockPanel>
+
+                        <TextBlock Text="Setup.exe Simgesi" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Kurulum dosyasının Gezgin'de görünen simgesi. Boş bırakılırsa motor şablonunun simgesi kullanılır. Kurulan uygulamanın simgesi bundan ayrıdır; Kısayollar sekmesinden seçilir." />
+
+                        <DockPanel Margin="0,8,0,0">
+
+                            <!-- Onizleme: 64 px'lik sabit bir kutu, secim yokken bos gorunur. -->
+                            <Border DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0"
+                                    BorderBrush="#DDDDDD" BorderThickness="1" Background="#FAFAFA">
+                                <Image Source="{Binding SetupIconPreview}" Stretch="Uniform" Margin="4"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Temizle" Width="80" Margin="6,0,0,0"
+                                            Command="{Binding ClearSetupIconCommand}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                            Command="{Binding BrowseSetupIconCommand}" />
+                                    <TextBox Text="{Binding SetupIconSourcePath}" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                           Text="{Binding SetupIconSummary}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="En iyi sonuç için 256x256 kare bir .ico veya .png kullanın." />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TextBlock Text="Sıkıştırma" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding CompressionMethods}" SelectedItem="{Binding Compression}"
+                                  Width="180" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Deflate: standart ZIP, hızlı. Brotli: belirgin daha küçük çıktı, derleme daha yavaş." />
+
+                        <TextBlock Text="Günlük" Style="{StaticResource SectionHeader}" />
+                    </StackPanel>
+
+                    <ListBox Grid.Row="1" ItemsSource="{Binding LogLines}" FontFamily="Consolas" FontSize="11"
+                             Margin="0,4,0,0" />
+
+                    <TextBox Grid.Row="2" Text="{Binding BuildSummary, Mode=OneWay}" IsReadOnly="True"
+                             Height="120" Margin="0,10,0,0" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" Background="#FAFAFA"
+                             FontFamily="Consolas" FontSize="11" />
+                </Grid>
+            </TabItem>
+
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</Window>

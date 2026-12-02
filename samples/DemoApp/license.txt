@@ -1,0 +1,25 @@
+ÖRNEK SON KULLANICI LİSANS SÖZLEŞMESİ (EULA)
+
+Bu metin yalnızca Setup Builder'ın lisans adımını test etmek içindir ve
+hukuki bir bağlayıcılığı yoktur.
+
+1. LİSANS VERİLMESİ
+   Bu yazılımın bir kopyasını tek bir bilgisayarda kullanma hakkı verilir.
+
+2. KISITLAMALAR
+   Yazılımı tersine mühendisliğe tabi tutamaz, kaynak koda dönüştüremez veya
+   parçalarına ayıramazsınız.
+
+3. GARANTİ REDDİ
+   YAZILIM "OLDUĞU GİBİ" SAĞLANMAKTADIR. AÇIK VEYA ZIMNİ HİÇBİR GARANTİ
+   VERİLMEMEKTEDİR.
+
+4. SORUMLULUK SINIRI
+   Yazılımın kullanımından doğabilecek hiçbir zarardan sorumluluk kabul
+   edilmez.
+
+5. FESİH
+   Bu sözleşmenin şartlarına uymamanız hâlinde lisans kendiliğinden sona erer.
+
+Devam etmek için "Lisans anlaşmasının şartlarını kabul ediyorum" kutusunu
+işaretleyin.

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "Acme Notes",
+    "publisher": "Acme Yazılım A.Ş.",
+    "version": "1.4.2",
+    "productCode": "8f2a1c34-9d0b-4f77-a1e2-5c6d7e8f9012",
+    "description": "Hızlı ve sade not tutma uygulaması.",
+    "helpLink": "https://acme.example/destek",
+    "iconAssetName": "app.ico"
+  },
+  "install": {
+    "defaultInstallPath": "{ProgramFiles}\\{Publisher}\\{ProductName}",
+    "allowUserPathChange": true,
+    "mainExecutable": "AcmeNotes.exe",
+    "scope": "PerMachine",
+    "architecture": "X64",
+    "registerInAddRemovePrograms": true,
+    "createUninstaller": true,
+    "offerRunAfterInstall": true,
+    "requiredDiskBytes": 48234496,
+    "allowOverwriteExisting": true
+  },
+  "shortcuts": {
+    "offerDesktopShortcut": true,
+    "desktopShortcutDefaultChecked": true,
+    "offerStartMenuShortcut": true,
+    "startMenuShortcutDefaultChecked": true,
+    "startMenuFolderName": "Acme",
+    "shortcutDisplayName": "Acme Notes"
+  },
+  "license": {
+    "assetName": "license.rtf",
+    "format": "Rtf",
+    "requireAcceptance": true
+  },
+  "ui": {
+    "windowTitle": "Acme Notes Kurulumu",
+    "accentColor": "#0078D4",
+    "bannerAssetName": "banner.png",
+    "language": "tr"
+  },
+  "payload": {
+    "compression": "Brotli",
+    "fileCount": 137,
+    "uncompressedBytes": 48234496
+  },
+  "builtAtUtc": "2026-08-14T09:12:44.1230000+00:00",
+  "builderVersion": "1.0.0"
+}

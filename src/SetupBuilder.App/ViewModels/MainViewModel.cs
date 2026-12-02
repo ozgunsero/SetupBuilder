@@ -1,0 +1,802 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SetupBuilder.App.Models;
+using SetupBuilder.App.Services;
+using SetupBuilder.Core.Manifest;
+using SetupBuilder.Core.Payload;
+
+namespace SetupBuilder.App.ViewModels;
+
+/// <summary>
+/// Builder penceresinin tüm durumu ve komutları.
+/// </summary>
+/// <remarks>
+/// Görünüm (XAML) bu sınıfa yalnızca veri bağlama ile bağlıdır; kod arkası boştur.
+/// [ObservableProperty] ve [RelayCommand] öznitelikleri, INotifyPropertyChanged ve
+/// ICommand kodunu derleme zamanında üretir.
+/// </remarks>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly IDialogService _dialogs;
+
+    public MainViewModel(IDialogService dialogs)
+    {
+        _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
+
+        Theme = new ThemeViewModel(dialogs);
+
+        // Builder ile birlikte gelen hazır kaldırma ikonunu varsayılan yap.
+        UninstallIconSourcePath = VarsayilanKaldirmaIkonu() ?? string.Empty;
+
+        EngineTemplatePath = EngineLocator.Locate() ?? string.Empty;
+        AppendLog(string.IsNullOrEmpty(EngineTemplatePath)
+            ? "InstallerEngine.exe bulunamadı — Derleme sekmesinden elle seçin."
+            : $"Engine şablonu bulundu: {EngineTemplatePath}");
+    }
+
+    /// <summary>Görsel tema ayarları (kendi alt görünüm modelinde tutulur).</summary>
+    public ThemeViewModel Theme { get; }
+
+    // ===================================================================
+    // Ürün bilgileri
+    // ===================================================================
+    [ObservableProperty] private string _productName = string.Empty;
+    [ObservableProperty] private string _publisher = string.Empty;
+    [ObservableProperty] private string _version = "1.0.0";
+    [ObservableProperty] private string _productCode = Guid.NewGuid().ToString("D");
+    [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _helpLink = string.Empty;
+
+    // ===================================================================
+    // Kaynak
+    // ===================================================================
+    [ObservableProperty] private string _sourceDirectory = string.Empty;
+    [ObservableProperty] private string _mainExecutable = string.Empty;
+    [ObservableProperty] private string _excludePatterns = "*.pdb";
+
+    // ===================================================================
+    // Setup.exe simgesi
+    // ===================================================================
+
+    /// <summary>
+    /// Üretilecek Setup.exe'nin kendi simgesi. Boş bırakılırsa motor şablonunun
+    /// simgesi (uygulama logosu) kullanılır.
+    /// </summary>
+    /// <remarks>
+    /// Bu simge, kurulan uygulamanın ya da kısayolun simgesi DEĞİLDİR; yalnızca
+    /// kurulum dosyasının Gezgin'de görünen simgesidir. Kurulan uygulamanın simgesi
+    /// "Kısayollar &amp; Lisans" sekmesinden ayrı seçilir.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupIconPreview))]
+    [NotifyPropertyChangedFor(nameof(SetupIconSummary))]
+    private string _setupIconSourcePath = string.Empty;
+
+    /// <summary>Seçili simgenin önizlemesi; seçim yoksa null.</summary>
+    public System.Windows.Media.ImageSource? SetupIconPreview =>
+        IconPreviewLoader.Load(SetupIconSourcePath);
+
+    /// <summary>Simge alanının altında gösterilen açıklama.</summary>
+    public string SetupIconSummary =>
+        string.IsNullOrWhiteSpace(SetupIconSourcePath)
+            ? "Seçilmedi — Setup.exe, motor şablonunun simgesini taşıyacak."
+            : Path.GetFileName(SetupIconSourcePath);
+
+    /// <summary>Kaynak klasörde bulunan .exe dosyaları (ana exe seçimi için).</summary>
+    public ObservableCollection<string> AvailableExecutables { get; } = [];
+
+    // ===================================================================
+    // Kurulum
+    // ===================================================================
+    [ObservableProperty] private string _defaultInstallPath = @"{ProgramFiles}\{Publisher}\{ProductName}";
+    [ObservableProperty] private InstallScope _scope = InstallScope.PerMachine;
+    [ObservableProperty] private TargetArchitecture _architecture = TargetArchitecture.X64;
+    [ObservableProperty] private bool _allowUserPathChange = true;
+    [ObservableProperty] private bool _registerInAddRemovePrograms = true;
+    [ObservableProperty] private bool _createUninstaller = true;
+    [ObservableProperty] private bool _offerRunAfterInstall = true;
+    [ObservableProperty] private bool _allowOverwriteExisting = true;
+
+    // ===================================================================
+    // Kısayollar
+    // ===================================================================
+    [ObservableProperty] private bool _offerDesktopShortcut = true;
+    [ObservableProperty] private bool _desktopShortcutDefaultChecked = true;
+    [ObservableProperty] private bool _offerStartMenuShortcut = true;
+    [ObservableProperty] private bool _startMenuShortcutDefaultChecked = true;
+    [ObservableProperty] private string _startMenuFolderName = string.Empty;
+    [ObservableProperty] private bool _createUninstallShortcut = true;
+    [ObservableProperty] private string _uninstallIconSourcePath = string.Empty;
+    [ObservableProperty] private string _shortcutDisplayName = string.Empty;
+
+    // ===================================================================
+    // Lisans
+    // ===================================================================
+    [ObservableProperty] private bool _licenseEnabled;
+    [ObservableProperty] private string _licenseSourcePath = string.Empty;
+    [ObservableProperty] private bool _licenseRequireAcceptance = true;
+
+    // ===================================================================
+    // Görünüm
+    // ===================================================================
+    [ObservableProperty] private string _windowTitle = string.Empty;
+    [ObservableProperty] private string _accentColor = "#0078D4";
+    [ObservableProperty] private string _language = "tr";
+    [ObservableProperty] private string _iconSourcePath = string.Empty;
+    [ObservableProperty] private string _bannerSourcePath = string.Empty;
+
+    // ===================================================================
+    // Ekran görüntüleri (tanıtım sayfası)
+    // ===================================================================
+
+    /// <summary>Sihirbazda gösterilecek görseller. SIRA ÖNEMLİDİR.</summary>
+    public ObservableCollection<ScreenshotItem> Screenshots { get; } = [];
+
+    [ObservableProperty] private ScreenshotItem? _selectedScreenshot;
+    [ObservableProperty] private string _screenshotsTitle = string.Empty;
+    [ObservableProperty] private string _screenshotsSubtitle = string.Empty;
+
+    // ===================================================================
+    // Derleme
+    // ===================================================================
+    [ObservableProperty] private string _engineTemplatePath = string.Empty;
+    [ObservableProperty] private string _outputSetupPath = string.Empty;
+    [ObservableProperty] private CompressionMethod _compression = CompressionMethod.Brotli;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
+    private bool _isBusy;
+
+    [ObservableProperty] private double _progressValue;
+    [ObservableProperty] private string _progressText = string.Empty;
+    [ObservableProperty] private string _buildSummary = string.Empty;
+
+    /// <summary>Derleme günlüğü.</summary>
+    public ObservableCollection<string> LogLines { get; } = [];
+
+    // Açılır listelerin kaynakları
+    public IReadOnlyList<InstallScope> Scopes { get; } = Enum.GetValues<InstallScope>();
+    public IReadOnlyList<TargetArchitecture> Architectures { get; } = Enum.GetValues<TargetArchitecture>();
+    public IReadOnlyList<CompressionMethod> CompressionMethods { get; } = Enum.GetValues<CompressionMethod>();
+    public IReadOnlyList<string> Languages { get; } = ["tr", "en"];
+
+    // ===================================================================
+    // Kaynak klasör değişince exe listesini tazele
+    // ===================================================================
+    partial void OnSourceDirectoryChanged(string value) => RefreshExecutables(value);
+
+    private void RefreshExecutables(string directory)
+    {
+        AvailableExecutables.Clear();
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
+
+        foreach (var exe in Directory.EnumerateFiles(directory, "*.exe", SearchOption.AllDirectories)
+                                     .Select(f => Path.GetRelativePath(directory, f))
+                                     .OrderBy(f => f.Length))
+            AvailableExecutables.Add(exe);
+
+        if (AvailableExecutables.Count == 1 && string.IsNullOrWhiteSpace(MainExecutable))
+            MainExecutable = AvailableExecutables[0];
+    }
+
+    // ===================================================================
+    // Gözat komutları
+    // ===================================================================
+    [RelayCommand]
+    private void BrowseSource()
+    {
+        var path = _dialogs.PickFolder("Kurulacak uygulamanın çıktı klasörünü seçin", SourceDirectory);
+        if (path is not null) SourceDirectory = path;
+    }
+
+    [RelayCommand]
+    private void BrowseMainExecutable()
+    {
+        var path = _dialogs.PickFile("Ana çalıştırılabilir dosyayı seçin",
+            "Uygulama (*.exe)|*.exe", SourceDirectory);
+
+        if (path is null) return;
+
+        if (string.IsNullOrWhiteSpace(SourceDirectory))
+        {
+            _dialogs.ShowError("Önce kaynak klasörü seçin.");
+            return;
+        }
+
+        // Ana exe kaynak klasörün İÇİNDE olmalı; dışarıdaki bir exe pakete girmez.
+        var relative = Path.GetRelativePath(SourceDirectory, path);
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+        {
+            _dialogs.ShowError("Ana çalıştırılabilir dosya, kaynak klasörün içinde olmalıdır.");
+            return;
+        }
+
+        MainExecutable = relative;
+    }
+
+    [RelayCommand]
+    private void BrowseIcon()
+    {
+        var path = _dialogs.PickFile("Uygulama ikonunu seçin", "Simge (*.ico)|*.ico");
+        if (path is not null) IconSourcePath = path;
+    }
+
+    [RelayCommand]
+    private void BrowseUninstallIcon()
+    {
+        var path = _dialogs.PickFile("Kaldırma kısayolunun ikonunu seçin", "Simge (*.ico)|*.ico");
+        if (path is not null) UninstallIconSourcePath = path;
+    }
+
+    [RelayCommand]
+    private void ResetUninstallIcon()
+        => UninstallIconSourcePath = VarsayilanKaldirmaIkonu() ?? string.Empty;
+
+    /// <summary>
+    /// Builder ile birlikte gelen hazır kaldırma ikonunu bulur.
+    /// </summary>
+    /// <remarks>
+    /// Tema arka planlarıyla aynı mantık: önce yayınlanmış exe'nin yanına,
+    /// sonra solution kökündeki assets klasörüne bakılır. Bulunamazsa boş döner;
+    /// kısayol yine oluşur, sadece Uninstall.exe'nin kendi ikonunu kullanır.
+    /// </remarks>
+    private static string? VarsayilanKaldirmaIkonu()
+    {
+        var yan = Path.Combine(AppContext.BaseDirectory, "uninstall.ico");
+        if (File.Exists(yan)) return yan;
+
+        var dizin = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var derinlik = 0; derinlik < 8 && dizin is not null; derinlik++, dizin = dizin.Parent)
+        {
+            if (!File.Exists(Path.Combine(dizin.FullName, "SetupBuilder.sln"))) continue;
+
+            var aday = Path.Combine(dizin.FullName, "assets", "uninstall.ico");
+            return File.Exists(aday) ? aday : null;
+        }
+
+        return null;
+    }
+
+    [RelayCommand]
+    private void BrowseLicense()
+    {
+        var path = _dialogs.PickFile("Lisans metnini seçin", "Lisans metni (*.txt;*.rtf)|*.txt;*.rtf");
+        if (path is null) return;
+
+        LicenseSourcePath = path;
+        LicenseEnabled = true;
+    }
+
+    [RelayCommand]
+    private void BrowseBanner()
+    {
+        var path = _dialogs.PickFile("Karşılama görselini seçin", "Görsel (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg");
+        if (path is not null) BannerSourcePath = path;
+    }
+
+    [RelayCommand]
+    private void BrowseEngine()
+    {
+        var path = _dialogs.PickFile("InstallerEngine.exe şablonunu seçin", "Uygulama (*.exe)|*.exe");
+        if (path is not null) EngineTemplatePath = path;
+    }
+
+    [RelayCommand]
+    private void BrowseSetupIcon()
+    {
+        var path = _dialogs.PickFile(
+            "Setup.exe simgesini seçin",
+            "Simge veya görsel (*.ico;*.png;*.jpg;*.bmp)|*.ico;*.png;*.jpg;*.bmp");
+
+        if (path is null) return;
+
+        SetupIconSourcePath = path;
+        AppendLog("Setup.exe simgesi seçildi: " + Path.GetFileName(path));
+    }
+
+    [RelayCommand]
+    private void ClearSetupIcon()
+    {
+        SetupIconSourcePath = string.Empty;
+        AppendLog("Setup.exe simgesi temizlendi; şablonun simgesi kullanılacak.");
+    }
+
+    [RelayCommand]
+    private void BrowseOutput()
+    {
+        var suggested = string.IsNullOrWhiteSpace(ProductName)
+            ? "Setup.exe"
+            : PathTokens.SanitizeFolderName(ProductName) + "Setup.exe";
+
+        var path = _dialogs.PickSaveFile("Setup.exe çıktısını kaydet", "Kurulum dosyası (*.exe)|*.exe", suggested);
+        if (path is not null) OutputSetupPath = path;
+    }
+
+    [RelayCommand]
+    private void NewProductCode() => ProductCode = Guid.NewGuid().ToString("D");
+
+    // ===================================================================
+    // Ekran görüntüsü komutları
+    // ===================================================================
+
+    [RelayCommand]
+    private void AddScreenshots()
+    {
+        var paths = _dialogs.PickFiles(
+            "Ekran görüntülerini seçin",
+            "Görsel (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif");
+
+        foreach (var path in paths)
+        {
+            // Aynı dosyayı iki kez eklemenin anlamı yok.
+            if (Screenshots.Any(s => string.Equals(s.SourcePath, path, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            Screenshots.Add(new ScreenshotItem { SourcePath = path });
+        }
+
+        SelectedScreenshot ??= Screenshots.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void RemoveScreenshot()
+    {
+        if (SelectedScreenshot is null) return;
+
+        var index = Screenshots.IndexOf(SelectedScreenshot);
+        Screenshots.Remove(SelectedScreenshot);
+
+        // Silinenin yerindeki öğeyi seç; liste bittiyse sonuncuyu.
+        SelectedScreenshot = Screenshots.Count == 0
+            ? null
+            : Screenshots[Math.Min(index, Screenshots.Count - 1)];
+    }
+
+    [RelayCommand]
+    private void MoveScreenshotUp() => MoveSelected(-1);
+
+    [RelayCommand]
+    private void MoveScreenshotDown() => MoveSelected(+1);
+
+    /// <summary>Seçili görseli listede kaydırır. Sıra, sihirbazdaki gösterim sırasıdır.</summary>
+    private void MoveSelected(int delta)
+    {
+        if (SelectedScreenshot is null) return;
+
+        var from = Screenshots.IndexOf(SelectedScreenshot);
+        var to = from + delta;
+        if (to < 0 || to >= Screenshots.Count) return;
+
+        Screenshots.Move(from, to);
+        SelectedScreenshot = Screenshots[to];
+    }
+
+    [RelayCommand]
+    private void ClearScreenshots()
+    {
+        if (Screenshots.Count == 0) return;
+        if (!_dialogs.Confirm("Tüm ekran görüntüleri listeden çıkarılsın mı?")) return;
+
+        Screenshots.Clear();
+        SelectedScreenshot = null;
+    }
+
+    /// <summary>
+    /// Görselleri arşiv içi adlarıyla birlikte sıralı olarak verir.
+    /// </summary>
+    /// <remarks>
+    /// Farklı klasörlerden aynı adlı dosyalar (ör. iki tane "ekran1.png")
+    /// arşivde çakışırdı; bu yüzden adın başına sıra numarası konur.
+    /// Numara aynı zamanda gösterim sırasını da okunur kılar.
+    /// </remarks>
+    private IEnumerable<(ScreenshotItem Item, string AssetName)> EnumerateScreenshots()
+    {
+        var index = 1;
+        foreach (var item in Screenshots)
+        {
+            if (string.IsNullOrWhiteSpace(item.SourcePath)) continue;
+
+            var safe = PathTokens.SanitizeFolderName(Path.GetFileName(item.SourcePath));
+            yield return (item, $"shot{index:00}_{safe}");
+            index++;
+        }
+    }
+
+    // ===================================================================
+    // Proje dosyası
+    // ===================================================================
+    [RelayCommand]
+    private void SaveProject()
+    {
+        var path = _dialogs.PickSaveFile("Projeyi kaydet", ProjectStore.FileFilter,
+            (string.IsNullOrWhiteSpace(ProductName) ? "Project" : PathTokens.SanitizeFolderName(ProductName)) + ".sbproj");
+
+        if (path is null) return;
+
+        try
+        {
+            ProjectStore.Save(ToProject(), path);
+            AppendLog($"Proje kaydedildi: {path}");
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenProject()
+    {
+        var path = _dialogs.PickFile("Proje aç", ProjectStore.FileFilter);
+        if (path is null) return;
+
+        try
+        {
+            ApplyProject(ProjectStore.Load(path));
+            AppendLog($"Proje açıldı: {path}");
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError(ex.Message);
+        }
+    }
+
+    // ===================================================================
+    // Doğrulama ve derleme
+    // ===================================================================
+    [RelayCommand]
+    private void Validate()
+    {
+        var issues = ManifestValidator.Validate(BuildManifest());
+
+        if (issues.Count == 0)
+        {
+            _dialogs.ShowInfo("Yapılandırma geçerli.", "Doğrulama");
+            return;
+        }
+
+        _dialogs.ShowError(string.Join(Environment.NewLine, issues), "Doğrulama");
+    }
+
+    private bool CanBuild() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanBuild))]
+    private async Task BuildAsync()
+    {
+        LogLines.Clear();
+        BuildSummary = string.Empty;
+        ProgressValue = 0;
+
+        if (string.IsNullOrWhiteSpace(EngineTemplatePath) || !File.Exists(EngineTemplatePath))
+        {
+            _dialogs.ShowError("InstallerEngine.exe şablonu bulunamadı. Önce Engine projesini publish edin.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(OutputSetupPath))
+        {
+            _dialogs.ShowError("Çıktı dosyası (Setup.exe) belirtilmedi.");
+            return;
+        }
+
+        var manifest = BuildManifest();
+        var issues = ManifestValidator.Validate(manifest);
+        if (issues.Count > 0)
+        {
+            _dialogs.ShowError(string.Join(Environment.NewLine, issues), "Doğrulama");
+            return;
+        }
+
+        // --- Ek dosyalar -----------------------------------------------------
+        var assets = new List<PayloadAsset>();
+
+        if (!string.IsNullOrWhiteSpace(IconSourcePath) && File.Exists(IconSourcePath))
+            assets.Add(new PayloadAsset(Path.GetFileName(IconSourcePath), IconSourcePath));
+
+        if (LicenseEnabled && !string.IsNullOrWhiteSpace(LicenseSourcePath) && File.Exists(LicenseSourcePath))
+            assets.Add(new PayloadAsset(Path.GetFileName(LicenseSourcePath), LicenseSourcePath));
+
+        if (!string.IsNullOrWhiteSpace(BannerSourcePath) && File.Exists(BannerSourcePath))
+            assets.Add(new PayloadAsset(Path.GetFileName(BannerSourcePath), BannerSourcePath));
+
+        // Tema görselleri: üst şerit, içerik arka planı, filigran.
+        assets.AddRange(Theme.GetAssets());
+
+        // Kaldırma kısayolunun ikonu.
+        var kaldirmaIkonu = KaldirmaIkonAdi();
+        if (kaldirmaIkonu is not null && File.Exists(UninstallIconSourcePath))
+            assets.Add(new PayloadAsset(kaldirmaIkonu, UninstallIconSourcePath));
+
+        // Ekran görüntüleri: manifest ile AYNI ad üretimini kullanmak zorunda,
+        // yoksa Engine görseli bulamaz.
+        foreach (var (item, assetName) in EnumerateScreenshots())
+        {
+            if (!File.Exists(item.SourcePath))
+            {
+                AppendLog($"UYARI: ekran görüntüsü bulunamadı, atlandı: {item.SourcePath}");
+                continue;
+            }
+
+            assets.Add(new PayloadAsset(assetName, item.SourcePath));
+        }
+
+        var request = new PayloadBuildRequest
+        {
+            Manifest = manifest,
+            SourceDirectory = SourceDirectory,
+            EngineTemplatePath = EngineTemplatePath,
+            OutputSetupPath = OutputSetupPath,
+            Assets = assets,
+            ExcludePatterns = ParseExcludePatterns(),
+
+            // Simge seçilmediyse null gider ve şablonun simgesi olduğu gibi kalır.
+            SetupIconRasterizer = IconRasterizer.Create(SetupIconSourcePath)
+        };
+
+        if (!string.IsNullOrWhiteSpace(SetupIconSourcePath) && request.SetupIconRasterizer is null)
+            AppendLog("UYARI: Simge dosyası okunamadı; şablonun simgesi kullanılacak.");
+
+        IsBusy = true;
+        AppendLog("Derleme başladı...");
+
+        var progress = new Progress<PayloadProgress>(OnBuildProgress);
+
+        try
+        {
+            var result = await Task.Run(() => PayloadWriter.Build(request, progress));
+
+            ProgressValue = 100;
+            ProgressText = "Tamamlandı";
+
+            BuildSummary =
+                $"Setup.exe üretildi: {result.SetupPath}\n" +
+                $"Dosya sayısı: {result.FileCount}\n" +
+                $"Ekran görüntüsü: {manifest.Ui.Screenshots.Count}\n" +
+                $"Açılmış boyut: {FormatBytes(result.UncompressedBytes)}\n" +
+                $"Sıkıştırılmış payload: {FormatBytes(result.CompressedBytes)} (oran %{result.Ratio * 100:0.0})\n" +
+                $"Toplam Setup.exe: {FormatBytes(result.TotalSetupBytes)}\n" +
+                $"SHA-256: {result.Sha256Hex}";
+
+            if (result.IconMessage is { Length: > 0 } ikonMesaji)
+            {
+                BuildSummary += "\nSimge: " + ikonMesaji;
+                AppendLog("Simge: " + ikonMesaji);
+            }
+
+            AppendLog("Derleme başarıyla tamamlandı.");
+        }
+        catch (PayloadException ex)
+        {
+            AppendLog("HATA: " + ex.Message);
+            _dialogs.ShowError(ex.Message, "Derleme başarısız");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("BEKLENMEYEN HATA: " + ex);
+            _dialogs.ShowError(ex.Message, "Derleme başarısız");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void OnBuildProgress(PayloadProgress p)
+    {
+        ProgressValue = p.Percent;
+
+        ProgressText = p.Phase switch
+        {
+            PayloadPhase.Scanning => "Kaynak klasör taranıyor...",
+            PayloadPhase.Compressing => "Sıkıştırılıyor...",
+            PayloadPhase.Appending => "Engine'e ekleniyor...",
+            PayloadPhase.Verifying => "Doğrulanıyor...",
+            PayloadPhase.Completed => "Tamamlandı",
+            _ => string.Empty
+        };
+
+        if (!string.IsNullOrEmpty(p.CurrentItem)) ProgressText += "  " + p.CurrentItem;
+    }
+
+    // ===================================================================
+    // Dönüşümler
+    // ===================================================================
+
+    /// <summary>Arayüzdeki alanlardan manifest üretir.</summary>
+    public InstallManifest BuildManifest()
+    {
+        Guid.TryParse(ProductCode, out var code);
+
+        return new InstallManifest
+        {
+            Product = new ProductInfo
+            {
+                Name = ProductName?.Trim() ?? string.Empty,
+                Publisher = Publisher?.Trim() ?? string.Empty,
+                Version = Version?.Trim() ?? string.Empty,
+                ProductCode = code,
+                Description = NullIfBlank(Description),
+                HelpLink = NullIfBlank(HelpLink),
+                IconAssetName = string.IsNullOrWhiteSpace(IconSourcePath) ? null : Path.GetFileName(IconSourcePath),
+                UninstallIconAssetName = KaldirmaIkonAdi()
+            },
+            Install = new InstallOptions
+            {
+                DefaultInstallPath = DefaultInstallPath?.Trim() ?? string.Empty,
+                AllowUserPathChange = AllowUserPathChange,
+                MainExecutable = MainExecutable?.Trim() ?? string.Empty,
+                Scope = Scope,
+                Architecture = Architecture,
+                RegisterInAddRemovePrograms = RegisterInAddRemovePrograms,
+                CreateUninstaller = CreateUninstaller,
+                CreateUninstallShortcut = CreateUninstallShortcut,
+                OfferRunAfterInstall = OfferRunAfterInstall,
+                AllowOverwriteExisting = AllowOverwriteExisting
+            },
+            Shortcuts = new ShortcutOptions
+            {
+                OfferDesktopShortcut = OfferDesktopShortcut,
+                DesktopShortcutDefaultChecked = DesktopShortcutDefaultChecked,
+                OfferStartMenuShortcut = OfferStartMenuShortcut,
+                StartMenuShortcutDefaultChecked = StartMenuShortcutDefaultChecked,
+                StartMenuFolderName = NullIfBlank(StartMenuFolderName),
+                ShortcutDisplayName = NullIfBlank(ShortcutDisplayName)
+            },
+            License = LicenseEnabled && !string.IsNullOrWhiteSpace(LicenseSourcePath)
+                ? new LicenseInfo
+                {
+                    AssetName = Path.GetFileName(LicenseSourcePath),
+                    Format = Path.GetExtension(LicenseSourcePath)
+                                 .Equals(".rtf", StringComparison.OrdinalIgnoreCase)
+                             ? LicenseFormat.Rtf : LicenseFormat.PlainText,
+                    RequireAcceptance = LicenseRequireAcceptance
+                }
+                : null,
+            Ui = new UiOptions
+            {
+                WindowTitle = NullIfBlank(WindowTitle),
+                AccentColor = string.IsNullOrWhiteSpace(AccentColor) ? "#0078D4" : AccentColor.Trim(),
+                BannerAssetName = string.IsNullOrWhiteSpace(BannerSourcePath) ? null : Path.GetFileName(BannerSourcePath),
+                Language = Language,
+                Theme = Theme.ToOptions(),
+                ScreenshotsTitle = NullIfBlank(ScreenshotsTitle),
+                ScreenshotsSubtitle = NullIfBlank(ScreenshotsSubtitle),
+                Screenshots = EnumerateScreenshots()
+                    .Select(x => new ScreenshotInfo
+                    {
+                        AssetName = x.AssetName,
+                        Caption = NullIfBlank(x.Item.Caption)
+                    })
+                    .ToList()
+            },
+            Payload = new PayloadInfo { Compression = Compression }
+        };
+    }
+
+    /// <summary>Arayüz durumunu proje nesnesine dönüştürür.</summary>
+    public BuilderProject ToProject() => new()
+    {
+        Manifest = BuildManifest(),
+        SourceDirectory = SourceDirectory,
+        EngineTemplatePath = EngineTemplatePath,
+
+        // Simge yolu proje dosyasinda saklanir; secim yoksa null yazilir.
+        SetupIconSourcePath = string.IsNullOrWhiteSpace(SetupIconSourcePath) ? null : SetupIconSourcePath,
+        OutputSetupPath = OutputSetupPath,
+        IconSourcePath = NullIfBlank(IconSourcePath),
+        UninstallIconSourcePath = NullIfBlank(UninstallIconSourcePath),
+        LicenseSourcePath = NullIfBlank(LicenseSourcePath),
+        BannerSourcePath = NullIfBlank(BannerSourcePath),
+        Screenshots = Screenshots
+            .Select(s => new ScreenshotEntry(s.SourcePath, NullIfBlank(s.Caption)))
+            .ToList(),
+        ThemeImages = Theme.ToProjectImages(),
+        ExcludePatterns = ExcludePatterns
+    };
+
+    /// <summary>Proje nesnesini arayüze yükler.</summary>
+    public void ApplyProject(BuilderProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var m = project.Manifest;
+
+        ProductName = m.Product.Name;
+        Publisher = m.Product.Publisher;
+        Version = m.Product.Version;
+        ProductCode = m.Product.ProductCode.ToString("D");
+        Description = m.Product.Description ?? string.Empty;
+        HelpLink = m.Product.HelpLink ?? string.Empty;
+
+        SourceDirectory = project.SourceDirectory;
+        MainExecutable = m.Install.MainExecutable;
+        ExcludePatterns = project.ExcludePatterns;
+
+        DefaultInstallPath = m.Install.DefaultInstallPath;
+        Scope = m.Install.Scope;
+        Architecture = m.Install.Architecture;
+        AllowUserPathChange = m.Install.AllowUserPathChange;
+        RegisterInAddRemovePrograms = m.Install.RegisterInAddRemovePrograms;
+        CreateUninstaller = m.Install.CreateUninstaller;
+        CreateUninstallShortcut = m.Install.CreateUninstallShortcut;
+        OfferRunAfterInstall = m.Install.OfferRunAfterInstall;
+        AllowOverwriteExisting = m.Install.AllowOverwriteExisting;
+
+        OfferDesktopShortcut = m.Shortcuts.OfferDesktopShortcut;
+        DesktopShortcutDefaultChecked = m.Shortcuts.DesktopShortcutDefaultChecked;
+        OfferStartMenuShortcut = m.Shortcuts.OfferStartMenuShortcut;
+        StartMenuShortcutDefaultChecked = m.Shortcuts.StartMenuShortcutDefaultChecked;
+        StartMenuFolderName = m.Shortcuts.StartMenuFolderName ?? string.Empty;
+        ShortcutDisplayName = m.Shortcuts.ShortcutDisplayName ?? string.Empty;
+
+        LicenseEnabled = m.License is not null;
+        LicenseSourcePath = project.LicenseSourcePath ?? string.Empty;
+        LicenseRequireAcceptance = m.License?.RequireAcceptance ?? true;
+
+        WindowTitle = m.Ui.WindowTitle ?? string.Empty;
+        AccentColor = m.Ui.AccentColor;
+        Theme.Apply(m.Ui.Theme, project.ThemeImages);
+        Language = m.Ui.Language;
+        IconSourcePath = project.IconSourcePath ?? string.Empty;
+        UninstallIconSourcePath = project.UninstallIconSourcePath
+                                  ?? VarsayilanKaldirmaIkonu() ?? string.Empty;
+        BannerSourcePath = project.BannerSourcePath ?? string.Empty;
+
+        ScreenshotsTitle = m.Ui.ScreenshotsTitle ?? string.Empty;
+        ScreenshotsSubtitle = m.Ui.ScreenshotsSubtitle ?? string.Empty;
+
+        Screenshots.Clear();
+        foreach (var entry in project.Screenshots)
+            Screenshots.Add(new ScreenshotItem
+            {
+                SourcePath = entry.SourcePath,
+                Caption = entry.Caption ?? string.Empty
+            });
+        SelectedScreenshot = Screenshots.FirstOrDefault();
+
+        SetupIconSourcePath = project.SetupIconSourcePath ?? string.Empty;
+
+        EngineTemplatePath = string.IsNullOrWhiteSpace(project.EngineTemplatePath)
+            ? EngineLocator.Locate() ?? string.Empty
+            : project.EngineTemplatePath;
+
+        OutputSetupPath = project.OutputSetupPath;
+        Compression = m.Payload.Compression;
+    }
+
+    // ===================================================================
+    // Yardımcılar
+    // ===================================================================
+    private IReadOnlyList<string> ParseExcludePatterns()
+        => (ExcludePatterns ?? string.Empty)
+            .Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+    private void AppendLog(string message)
+        => LogLines.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
+
+    /// <summary>
+    /// Kaldırma ikonunun arşiv içi adı. Ürün ikonuyla çakışmasın diye
+    /// "uninstall_" ön eki alır.
+    /// </summary>
+    private string? KaldirmaIkonAdi()
+    {
+        if (!CreateUninstallShortcut) return null;
+        if (string.IsNullOrWhiteSpace(UninstallIconSourcePath)) return null;
+
+        return "uninstall_" + PathTokens.SanitizeFolderName(Path.GetFileName(UninstallIconSourcePath));
+    }
+
+    private static string? NullIfBlank(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        double value = bytes;
+        var unit = 0;
+
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return unit == 0 ? $"{bytes} B" : $"{value:0.0} {units[unit]}";
+    }
+}

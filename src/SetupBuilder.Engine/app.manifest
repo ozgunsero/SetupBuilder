@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="InstallerEngine" />
+
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <!--
+          TASARIM KARARI: Burada 'requireAdministrator' YAZMIYORUZ.
+
+          Neden? app.manifest derleme zamanında exe'ye gömülür ve tüm paketler için
+          aynıdır. Oysa yetki ihtiyacı PAKETE göre değişir:
+            - PerMachine  (Program Files + HKLM) -> yönetici gerekir
+            - PerUser     (LocalAppData + HKCU)  -> yönetici GEREKMEZ
+
+          'requireAdministrator' sabitlenirse, yönetici olmayan kullanıcılar
+          kullanıcıya-özel bir kurulumu bile çalıştıramaz (UAC istemi reddedilirse
+          süreç hiç başlamaz).
+
+          Bunun yerine 'asInvoker' ile başlatıp, manifest.json okunduktan SONRA
+          gerekiyorsa Elevation.RelaunchElevated() ile kendimizi yükseltiyoruz.
+          Inno Setup ve NSIS gibi araçların izlediği yaklaşım da budur.
+        -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+
+  <!-- Windows 7 - 11 uyumluluk bildirimi (aksi halde OS eski sürüm taklidi yapar) -->
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{e2011457-1546-43c5-a5fe-008deee3d3f0}" /><!-- Vista -->
+      <supportedOS Id="{35138b9a-5d96-4fbd-8e2d-a2440225f93a}" /><!-- Win 7 -->
+      <supportedOS Id="{4a2f28e3-53b9-4441-ba9c-d69d4a4a6e38}" /><!-- Win 8 -->
+      <supportedOS Id="{1f676c76-80e1-4239-95bb-83d0f6d0da78}" /><!-- Win 8.1 -->
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" /><!-- Win 10/11 -->
+    </application>
+  </compatibility>
+
+  <!--
+    NOT: Yüksek DPI ayarı BURADA TANIMLANMAZ (uyarı WFAC010).
+    Windows Forms, DPI farkındalığını ApplicationConfiguration.Initialize()
+    üzerinden kendisi kurar; kaynağın tek olması için csproj'daki
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode> özelliği kullanılır.
+    Manifest'te ayrıca tanımlanırsa ikisi çakışır.
+  -->
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <!-- 260 karakterden uzun kurulum yolları için (DPI ile ilgisi yoktur) -->
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+    </windowsSettings>
+  </application>
+</assembly>

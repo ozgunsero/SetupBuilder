@@ -1,0 +1,82 @@
+using System.Text.RegularExpressions;
+
+namespace SetupBuilder.Core.Manifest;
+
+/// <summary>Bir doğrulama hatası (alan yolu + insan okunur mesaj).</summary>
+/// <param name="Field">Hatalı alanın yolu. Örn: "Product.Version".</param>
+/// <param name="Message">Kullanıcıya gösterilecek mesaj.</param>
+public readonly record struct ValidationIssue(string Field, string Message)
+{
+    public override string ToString() => $"{Field}: {Message}";
+}
+
+/// <summary>
+/// Manifest'in tutarlılığını denetler.
+/// Builder tarafında "Derle" butonu bunu çağırır; Engine tarafında da
+/// bozuk/elle kurcalanmış paketlere karşı ikinci savunma hattıdır.
+/// </summary>
+public static class ManifestValidator
+{
+    private static readonly Regex VersionPattern =
+        new(@"^\d+(\.\d+){1,3}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>Manifest'i doğrular ve bulunan tüm sorunları döner. Boş liste = geçerli.</summary>
+    public static IReadOnlyList<ValidationIssue> Validate(InstallManifest m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        var issues = new List<ValidationIssue>();
+
+        // --- Şema ---
+        if (m.SchemaVersion <= 0 || m.SchemaVersion > ManifestConstants.CurrentSchemaVersion)
+            issues.Add(new("SchemaVersion",
+                $"Desteklenmeyen şema sürümü: {m.SchemaVersion}. Beklenen: 1..{ManifestConstants.CurrentSchemaVersion}."));
+
+        // --- Ürün ---
+        if (string.IsNullOrWhiteSpace(m.Product.Name))
+            issues.Add(new("Product.Name", "Uygulama adı boş olamaz."));
+        if (string.IsNullOrWhiteSpace(m.Product.Publisher))
+            issues.Add(new("Product.Publisher", "Yayıncı adı boş olamaz."));
+        if (!VersionPattern.IsMatch(m.Product.Version ?? string.Empty))
+            issues.Add(new("Product.Version", "Sürüm 1.0, 1.0.0 veya 1.0.0.0 biçiminde olmalıdır."));
+        if (m.Product.ProductCode == Guid.Empty)
+            issues.Add(new("Product.ProductCode", "ProductCode boş GUID olamaz; kaldırma kaydı buna bağlıdır."));
+        if (!string.IsNullOrWhiteSpace(m.Product.HelpLink) &&
+            !Uri.TryCreate(m.Product.HelpLink, UriKind.Absolute, out _))
+            issues.Add(new("Product.HelpLink", "Geçerli bir mutlak URL girin."));
+
+        // --- Kurulum ---
+        if (string.IsNullOrWhiteSpace(m.Install.DefaultInstallPath))
+            issues.Add(new("Install.DefaultInstallPath", "Varsayılan kurulum dizini boş olamaz."));
+        if (string.IsNullOrWhiteSpace(m.Install.MainExecutable))
+            issues.Add(new("Install.MainExecutable", "Ana çalıştırılabilir dosya seçilmelidir."));
+        else if (Path.IsPathRooted(m.Install.MainExecutable))
+            issues.Add(new("Install.MainExecutable",
+                "Ana çalıştırılabilir dosya, kurulum dizinine göreli olmalıdır (mutlak yol olamaz)."));
+        if (m.Install.RequiredDiskBytes < 0)
+            issues.Add(new("Install.RequiredDiskBytes", "Gerekli disk alanı negatif olamaz."));
+
+        // Kapsam ile hedef yol arasındaki mantıksal çelişki
+        if (m.Install.Scope == InstallScope.PerUser &&
+            m.Install.DefaultInstallPath.Contains(PathTokens.ProgramFiles, StringComparison.OrdinalIgnoreCase))
+            issues.Add(new("Install.Scope",
+                "Kullanıcıya özel kurulumda Program Files kullanılamaz; {LocalAppData} tercih edin."));
+
+        // --- Lisans ---
+        if (m.License is { } lic && string.IsNullOrWhiteSpace(lic.AssetName))
+            issues.Add(new("License.AssetName", "Lisans etkinken dosya adı boş olamaz."));
+
+        // --- Kısayol ---
+        if (!string.IsNullOrWhiteSpace(m.Shortcuts.StartMenuFolderName) &&
+            m.Shortcuts.StartMenuFolderName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            issues.Add(new("Shortcuts.StartMenuFolderName", "Klasör adı geçersiz karakter içeriyor."));
+
+        // --- Arayüz ---
+        if (!Regex.IsMatch(m.Ui.AccentColor ?? string.Empty, "^#[0-9A-Fa-f]{6}$"))
+            issues.Add(new("Ui.AccentColor", "Vurgu rengi #RRGGBB biçiminde olmalıdır."));
+
+        return issues;
+    }
+
+    /// <summary>Kısayol: manifest geçerli mi?</summary>
+    public static bool IsValid(InstallManifest m) => Validate(m).Count == 0;
+}

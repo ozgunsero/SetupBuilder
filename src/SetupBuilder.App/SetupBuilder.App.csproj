@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SetupBuilder.App</RootNamespace>
+    <AssemblyName>SetupBuilder</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+
+    <!-- Uygulama simgesi: exe ikonu ve masaustu kisayolu bunu kullanir. -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MVVM altyapısı: [ObservableProperty] ve [RelayCommand] kaynak üreteçleri.
+         Elle INotifyPropertyChanged yazmayı ortadan kaldırır. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SetupBuilder.Core\SetupBuilder.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF SDK'sinin implicit usings seti System.IO icermez. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Filigran logosu. Resource olarak derlenir; XAML ona
+         "/Assets/logo.png" yoluyla erisir. -->
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>SetupBuilder.Engine</RootNamespace>
+
+    <!-- Builder bu adı arar; çıktı adı sabit kalmalı. -->
+    <AssemblyName>InstallerEngine</AssemblyName>
+    <!-- Setup.exe ikonu. Sablona gomulur; uretilen her Setup.exe bunu
+         oldugu gibi tasir. Degistirmek icin: SETUP-IKON.bat -->
+    <ApplicationIcon>setup.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Yüksek DPI: 150%/200% ölçekte sihirbaz bulanık görünmesin.
+         ApplicationConfiguration.Initialize() bu değeri okur. -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <ApplicationDefaultFont>Segoe UI, 9pt</ApplicationDefaultFont>
+
+    <!-- ==== Bağımsız (self-contained) yayın ayarları ====
+         Hedef bilgisayarda .NET Runtime kurulu OLMASI GEREKMEZ.
+         Tek dosya olarak toplanır; payload bu dosyanın sonuna eklenir. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+
+    <!-- ==== Trim KAPALI ====
+         .NET SDK, Windows Forms + trimming birlikteliğini DESTEKLEMİYOR
+         (NETSDK1175). WinForms yoğun şekilde yansıma (reflection) kullandığı için
+         budama, çalışma zamanında "type not found" hatalarına yol açabilir.
+
+         Boyutu düşürmek isterseniz aşağıdaki iki satırı açabilirsiniz; ancak bu
+         Microsoft tarafından desteklenmeyen bir yoldur ve yayınlanan Setup.exe'nin
+         TÜM sihirbaz adımlarıyla elle test edilmesi şarttır:
+           <PublishTrimmed>true</PublishTrimmed>
+           <TrimMode>partial</TrimMode>
+           <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+
+         Boyutu düşürmenin desteklenen yolları:
+           - InvariantGlobalization (aşağıda açık)   -> ~28 MB tasarruf
+           - EnableCompressionInSingleFile (açık)    -> ~%40 tasarruf
+    -->
+    <PublishTrimmed>false</PublishTrimmed>
+
+    <!-- ICU verisi ~28 MB yer kaplar; kurulum motorunun kültüre duyarlı
+         karşılaştırmaya ihtiyacı yok (her yerde Ordinal kullanıyoruz). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Nihai Setup.exe'de PDB taşımanın anlamı yok. -->
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SetupBuilder.Core\SetupBuilder.Core.csproj" />
+  </ItemGroup>
+
+</Project>

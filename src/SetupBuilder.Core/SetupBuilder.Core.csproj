@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Hem WPF Builder hem de WinForms Engine tarafından paylaşılır.
+         Bu yüzden UI'dan tamamen bağımsız, saf .NET kütüphanesidir. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SetupBuilder.Core</RootNamespace>
+    <AssemblyName>SetupBuilder.Core</AssemblyName>
+
+    <!-- Engine trimlenerek yayınlanacağı için kütüphane trim-uyumlu olmalı.
+         Bu bayrak, yansıma (reflection) kaynaklı trim uyarılarını derlemede gösterir. -->
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+  </PropertyGroup>
+
+</Project>
