@@ -105,6 +105,18 @@ public sealed class Strings
     public string DesktopShortcut => T("&Masaüstü kısayolu oluştur", "Create a &desktop shortcut");
     public string StartMenuShortcut => T("&Başlat Menüsü kısayolu oluştur", "Create a &Start Menu shortcut");
     public string AutoStart => T("&Windows ile başlat", "Start with &Windows");
+
+    // Ön koşullar
+    public string PrerequisitesTitle => T("Sistem Gereksinimleri", "System Requirements");
+    public string PrerequisitesSubtitle => T("Gerekli bileşenlerin kurulum durumu", "Status of the required components");
+    public string PrerequisitesIntro => T("Uygulamanın sorunsuz çalışması için gerekli sistem bileşenleri denetlendi:", "The system components the application needs were checked:");
+    public string PrerequisiteInstalled => T("✓ Yüklü", "✓ Installed");
+    public string PrerequisiteWillInstall => T("⬇ Yüklenecek", "⬇ Will be installed");
+    public string PrerequisiteWillDownload => T("⬇ İndirilecek", "⬇ Will be downloaded");
+    public string PrerequisitesAllPresent => T("Tüm sistem bileşenleri zaten kurulu. Kuruluma devam edebilirsiniz.", "All system components are already installed. You can continue.");
+    public string PrerequisitesMissingFormat => T("{0} eksik bileşen kurulum sırasında arka planda sessizce kurulacak.", "{0} missing component(s) will be installed silently in the background.");
+    public string PrerequisitesDownloadNote => T("İnternetten indirilecek bileşenler için bağlantı gerekir.", "Components to be downloaded require an internet connection.");
+    public string PrerequisitesInstallingLabel => T("Gerekli bileşenler hazırlanıyor...", "Preparing required components...");
     public string UninstallShortcutFormat => T("{0} Kaldır", "Uninstall {0}");
     public string UninstallShortcutDescriptionFormat => T("{0} uygulamasını bilgisayardan kaldırır", "Removes {0} from this computer");
 

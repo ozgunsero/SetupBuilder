@@ -163,6 +163,36 @@
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    Text="Kurulum klasöründen çalışan tüm süreçler kendiliğinden algılanır. Klasör dışında çalışan yardımcı süreçler (ör. AcmeTray.exe) için adlarını buraya yazın." />
 
+                        <TextBlock Text="Gerekli Bileşenler (ön koşullar)" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Uygulamanızın çalışması için gereken bileşenleri işaretleyin. Kurulum sırasında hedef bilgisayarda denetlenir; eksik olanlar resmî adresinden arka planda indirilip sessizce kurulur. Setup.exe'nin boyutu büyümez, ancak eksik bileşen varsa kurulum sırasında internet bağlantısı gerekir." />
+                        <ItemsControl ItemsSource="{Binding PrerequisiteChoices}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding GroupHeader}" FontWeight="SemiBold" Margin="0,8,0,2">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding GroupHeader}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <CheckBox IsChecked="{Binding IsSelected}" ToolTip="{Binding DownloadUrl}">
+                                            <TextBlock>
+                                                <Run Text="{Binding Title, Mode=OneWay}" />
+                                                <Run Text="{Binding Hint, Mode=OneWay}" Foreground="Gray" FontSize="11" />
+                                            </TextBlock>
+                                        </CheckBox>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding CustomPrerequisitesSummary}" />
+
                         <TextBlock Text="Komutlar" Style="{StaticResource SectionHeader}" />
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    Text="Uygulamanın kendi kaydını yapması için (bağlam menüsü, COM, dosya ilişkilendirme). Satır başına bir komut: &quot;dosya&quot; bağımsız değişkenler. Göreli dosya kurulum dizinine göre çözülür; {InstallDir} ve yukarıdaki jetonlar kullanılabilir. Komutlar pencere açmadan, kurulumla aynı yetkiyle çalışır; taşınabilir modda çalışmaz." />

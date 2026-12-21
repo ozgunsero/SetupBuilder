@@ -136,6 +136,7 @@ public sealed class ProgressPage : WizardPage
         _status.Text = p.Phase switch
         {
             PayloadPhase.Extracting => Context.S.ProgressTitle,
+            PayloadPhase.InstallingPrerequisites => Context.S.PrerequisitesInstallingLabel,
             PayloadPhase.Completed => Context.S.FinalizingLabel,
             _ => Context.S.PreparingLabel
         };

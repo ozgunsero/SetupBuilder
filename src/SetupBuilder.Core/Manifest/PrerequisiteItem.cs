@@ -5,11 +5,15 @@ namespace SetupBuilder.Core.Manifest;
 /// </summary>
 public sealed class PrerequisiteItem
 {
+    /// <summary>
+    /// Kimlik. Builder'daki hazır bileşenler için sabittir (ör. "dotnet-desktop-10");
+    /// Builder bu kimlikle hazır seçimi tanır.
+    /// </summary>
     public string Id { get; set; } = string.Empty;
 
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>"HKLM" veya "HKCU".</summary>
+    /// <summary>"HKLM", "HKCU" ya da ikisinden birinde olması yeterliyse "Any".</summary>
     public string RegistryHive { get; set; } = "HKLM";
 
     /// <summary>Kontrol edilecek registry alt anahtarı yolu.</summary>
@@ -35,4 +39,36 @@ public sealed class PrerequisiteItem
 
     /// <summary>MSI paketi ise msiexec.exe /i ile kurulur.</summary>
     public bool IsMsi { get; set; }
+
+    // ---- Klasör/dosya ile algılama ----------------------------------------
+
+    /// <summary>
+    /// Kurulu olduğunu gösteren klasör ya da dosya. Ortam değişkenleri içerebilir
+    /// (ör. <c>%ProgramFiles%\dotnet\shared\Microsoft.WindowsDesktop.App</c>).
+    /// Kayıt defteri denetimiyle birlikte verilirse ikisinden biri yeterlidir.
+    /// </summary>
+    public string? DetectPath { get; set; }
+
+    /// <summary>
+    /// Verilirse <see cref="DetectPath"/> altında adı bu önekle başlayan bir alt
+    /// klasör aranır (ör. "10." → .NET 10'un herhangi bir yaması).
+    /// </summary>
+    public string? DetectSubdirectoryPrefix { get; set; }
+
+    // ---- İnternetten indirme -----------------------------------------------
+
+    /// <summary>
+    /// Kurulum dosyası pakette yoksa kurulum sırasında arka planda buradan
+    /// indirilir (https). Paket küçük kalır; yalnızca eksikse indirilir.
+    /// </summary>
+    public string? DownloadUrl { get; set; }
+
+    /// <summary>İndirilen dosyanın beklenen SHA-256 özeti (onaltılık). Boşsa denetlenmez.</summary>
+    public string? DownloadSha256 { get; set; }
+
+    /// <summary>
+    /// Kurulum yönetici izni gerektiriyor mu? Kurulum motoru yönetici değilse
+    /// bu bileşen için ayrıca UAC onayı istenir.
+    /// </summary>
+    public bool RequiresAdmin { get; set; } = true;
 }

@@ -108,7 +108,27 @@ public sealed partial class MainViewModel : ObservableObject
     // kaydederken olduğu gibi geri yazılır (elle düzenlenmiş .sbproj kaybolmasın).
     private InstallOptions _korunanKurulum = new();
     private CustomConfigPageOptions? _korunanCustomConfig;
-    private List<PrerequisiteItem> _korunanOnKosullar = [];
+    private List<PrerequisiteItem> _korunanOnKosullar = [];   // yalnızca hazır olmayan (elle yazılmış) ön koşullar
+
+    /// <summary>"Gerekli Bileşenler" bölümündeki hazır ön koşullar.</summary>
+    public IReadOnlyList<PrerequisiteChoice> PrerequisiteChoices { get; } =
+        PrerequisitePresets.All
+            .Select((p, i) => new PrerequisiteChoice(p,
+                i == 0 || PrerequisitePresets.All[i - 1].Group != p.Group ? p.Group : null))
+            .ToList();
+
+    /// <summary>Projede hazır listede olmayan ön koşullar varsa onların özeti.</summary>
+    public string CustomPrerequisitesSummary => _korunanOnKosullar.Count == 0
+        ? string.Empty
+        : "Projede elle tanımlanmış ön koşullar da var (korunur): " +
+          string.Join(", ", _korunanOnKosullar.Select(p => string.IsNullOrWhiteSpace(p.DisplayName) ? p.Id : p.DisplayName));
+
+    /// <summary>Seçili hazır bileşenler + elle tanımlananlar, manifest sırasıyla.</summary>
+    private List<PrerequisiteItem> OnKosullariTopla() =>
+    [
+        .. PrerequisiteChoices.Where(c => c.IsSelected).Select(c => c.Preset.Create()),
+        .. _korunanOnKosullar
+    ];
     [ObservableProperty] private bool _closeRunningApplications = true;
     [ObservableProperty] private string _additionalProcessesToClose = string.Empty;
 
@@ -703,7 +723,7 @@ public sealed partial class MainViewModel : ObservableObject
             },
             // Arayüzde düzenlenmeyen bölümler: projeden okunduğu gibi korunur.
             CustomConfig = _korunanCustomConfig,
-            Prerequisites = [.. _korunanOnKosullar],
+            Prerequisites = OnKosullariTopla(),
             Shortcuts = new ShortcutOptions
             {
                 OfferDesktopShortcut = OfferDesktopShortcut,
@@ -802,7 +822,13 @@ public sealed partial class MainViewModel : ObservableObject
         AutoStartArguments = m.Install.AutoStartArguments ?? string.Empty;
         _korunanKurulum = m.Install;
         _korunanCustomConfig = m.CustomConfig;
-        _korunanOnKosullar = [.. m.Prerequisites ?? []];
+        // Hazır listede kimliği olanlar onay kutusuna dönüşür (her derlemede güncel
+        // tanımla yeniden üretilir); diğerleri olduğu gibi korunur.
+        var yuklenen = m.Prerequisites ?? [];
+        foreach (var secim in PrerequisiteChoices)
+            secim.IsSelected = yuklenen.Any(p => string.Equals(p.Id, secim.Preset.Id, StringComparison.OrdinalIgnoreCase));
+        _korunanOnKosullar = [.. yuklenen.Where(p => PrerequisitePresets.Find(p.Id) is null)];
+        OnPropertyChanged(nameof(CustomPrerequisitesSummary));
 
         OfferDesktopShortcut = m.Shortcuts.OfferDesktopShortcut;
         DesktopShortcutDefaultChecked = m.Shortcuts.DesktopShortcutDefaultChecked;

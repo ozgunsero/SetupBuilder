@@ -13,6 +13,8 @@ public enum PayloadPhase
     Verifying,
     /// <summary>Dosyalar hedef dizine çıkarılıyor.</summary>
     Extracting,
+    /// <summary>Eksik ön koşullar indiriliyor / kuruluyor.</summary>
+    InstallingPrerequisites,
     /// <summary>İşlem tamamlandı.</summary>
     Completed
 }

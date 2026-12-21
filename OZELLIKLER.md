@@ -162,6 +162,27 @@ SetupBuilder.exe --build C:\Projelerim\Uygulamam.sbproj [--log günlük.txt]
 Çıkış kodu `0` başarılıdır; günlük varsayılan olarak `<Setup>.build.log`
 dosyasına yazılır.
 
+### Gerekli bileşenler (ön koşullar)
+
+"Kaynak & Kurulum" sekmesinde tek tıkla seçilen hazır bileşenler:
+
+| Grup | Bileşenler |
+|---|---|
+| .NET | .NET 10 / 9 / 8 Masaüstü Çalışma Zamanı, .NET 10 / 9 Çalışma Zamanı, ASP.NET Core 10 / 9 |
+| Diğer | Visual C++ 2015-2022 (x64), Python 3.14 (64 bit) |
+
+- Kurulum sırasında hedef bilgisayarda denetlenir; sihirbaz durumlarını
+  "✓ Yüklü" / "⬇ İndirilecek" olarak gösterir
+- Eksik olanlar **resmî adresinden arka planda indirilir** (ilerleme ve MB
+  göstergesiyle, bağlantı hatasında 3 kez yeniden denenir) ve sessizce kurulur;
+  Setup.exe'nin boyutu büyümez
+- .NET bağlantıları kanalın her zaman en son yamasını indirir
+- Kullanıcıya özel kurulumda yönetici isteyen bileşen için yalnızca o kurucuya
+  UAC onayı sorulur; Python kullanıcıya kurulduğu için izin gerektirmez
+- Kurulumdan sonra bileşenin gerçekten algılandığı denetlenir; algılanmazsa
+  kurulum geri alınır
+- Sessiz kurulumda (`/silent`) da çalışır; taşınabilir modda atlanır
+
 ### Kurulum komutları
 
 "Kaynak & Kurulum" sekmesindeki **Komutlar** bölümü:
@@ -179,9 +200,10 @@ dosyasına yazılır.
 Arayüzü olmayan ama `.sbproj` içindeki `manifest` bölümünde tanımlanabilen
 özellikler (Builder bunları kaydederken korur):
 
-- **Ön koşullar (`prerequisites`):** kayıt defterinden denetlenen bileşenler
-  (ör. WinFsp, VC++). Eksik olanlar sihirbazda "Yüklenecek" diye listelenir ve
-  pakete gömülü kurulum dosyasıyla sessizce kurulur (`.msi` desteklenir).
+- **Elle tanımlı ön koşullar (`prerequisites`):** hazır listede olmayan
+  bileşenler (ör. WinFsp) kayıt defteri ya da klasörle denetlenir; pakete gömülü
+  kurulum dosyasıyla veya `downloadUrl` ile indirilerek kurulur (`.msi`
+  desteklenir, isteğe bağlı `downloadSha256` doğrulaması).
 - **Özel yapılandırma sayfası (`customConfig`):** sihirbazda kullanıcıdan alan
   değerleri (ör. API anahtarı) alır; doğrulama deseni, zorunlu alan, "sonra
   gireceğim" seçeneği ve yardım bağlantısı desteklenir. Değerler hedef JSON

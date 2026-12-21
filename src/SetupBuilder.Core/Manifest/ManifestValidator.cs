@@ -67,6 +67,22 @@ public static class ManifestValidator
         ValidateCommands(m.Install.PostInstallCommands, "Install.PostInstallCommands", issues);
         ValidateCommands(m.Install.PreUninstallCommands, "Install.PreUninstallCommands", issues);
 
+        // --- Ön koşullar ---
+        var prereqs = m.Prerequisites ?? [];
+        for (var i = 0; i < prereqs.Count; i++)
+        {
+            var p = prereqs[i];
+            var field = $"Prerequisites[{i}]";
+            if (p is null) { issues.Add(new(field, "Boş ön koşul tanımı.")); continue; }
+            if (string.IsNullOrWhiteSpace(p.DisplayName) && string.IsNullOrWhiteSpace(p.Id))
+                issues.Add(new(field, "Ön koşulun adı boş olamaz."));
+            if (string.IsNullOrWhiteSpace(p.RegistryKeyPath) && string.IsNullOrWhiteSpace(p.DetectPath))
+                issues.Add(new(field, "Ön koşulun kurulu olup olmadığı nasıl anlaşılacak? Kayıt defteri anahtarı ya da klasör verin."));
+            if (!string.IsNullOrWhiteSpace(p.DownloadUrl) &&
+                (!Uri.TryCreate(p.DownloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+                issues.Add(new(field, "İndirme adresi geçerli bir https adresi olmalıdır."));
+        }
+
         // --- Lisans ---
         if (m.License is { } lic && string.IsNullOrWhiteSpace(lic.AssetName))
             issues.Add(new("License.AssetName", "Lisans etkinken dosya adı boş olamaz."));
