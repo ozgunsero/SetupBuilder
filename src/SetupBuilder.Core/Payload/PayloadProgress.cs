@@ -15,6 +15,8 @@ public enum PayloadPhase
     Extracting,
     /// <summary>Eksik ön koşullar indiriliyor / kuruluyor.</summary>
     InstallingPrerequisites,
+    /// <summary>Web kurulum paketi: tam paket indiriliyor.</summary>
+    DownloadingPackage,
     /// <summary>İşlem tamamlandı.</summary>
     Completed
 }

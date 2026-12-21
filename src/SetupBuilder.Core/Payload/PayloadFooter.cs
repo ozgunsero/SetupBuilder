@@ -17,8 +17,8 @@ namespace SetupBuilder.Core.Payload;
 /// <see cref="PayloadOffset"/>/<see cref="PayloadLength"/> ile arşivi bulur.
 /// PE yükleyicisi dosyanın sonundaki fazlalığı yok saydığı için exe normal çalışmaya devam eder.
 ///
-/// UYARI: Bu yöntem Authenticode imzasını bozar. Kod imzalama yapılacaksa
-/// imzalama işlemi payload eklendikten SONRA yapılmalıdır.
+/// Kod imzalama payload eklendikten SONRA yapılır; signtool sertifika tablosunu
+/// footer'ın arkasına ekler. Okuyucu bunu <see cref="PeSecurityDirectory"/> ile tanır.
 /// </remarks>
 public readonly struct PayloadFooter
 {

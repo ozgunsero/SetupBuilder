@@ -56,6 +56,13 @@ internal static class Program
         //   2) Dosya adinin Uninstall.exe olmasi - kullanici cift tikladiginda
         //      arguman gelmez; bu durumda Engine kendini Setup.exe sanip
         //      icinde payload arar ve hata verirdi.
+        // --- Güncelleme modu (Uninstall.exe --update) -------------------------
+        if (args.Any(a => string.Equals(a, UpdateRunner.UpdateSwitch, StringComparison.OrdinalIgnoreCase)))
+            return UpdateRunner.Run(
+                Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory,
+                silent: args.Any(a => string.Equals(a, SilentOption, StringComparison.OrdinalIgnoreCase)),
+                background: args.Any(a => string.Equals(a, UpdateRunner.BackgroundSwitch, StringComparison.OrdinalIgnoreCase)));
+
         if (KaldirmaModuMu(args))
             return RunUninstall(args);
 
@@ -122,6 +129,20 @@ internal static class Program
             // Taşınabilir mod yalnızca paket izin veriyorsa seçilebilir.
             var presetPortable = ParseMode(args);
             if (presetPortable == true && !manifest.Install.AllowPortableMode) presetPortable = null;
+
+            // --- 1b) Sürüm düşürme engeli -----------------------------------
+            // Taşınabilir mod seçilebiliyorsa karar kurulum türü sayfasına kalır.
+            var silentRequested = args.Any(a => string.Equals(a, SilentOption, StringComparison.OrdinalIgnoreCase));
+            if (!manifest.Install.AllowDowngrade && presetPortable != true &&
+                (!manifest.Install.AllowPortableMode || presetPortable == false || silentRequested) &&
+                ExistingInstallService.Find(manifest) is { Kind: UpgradeKind.Downgrade } newer)
+            {
+                var msg = string.Format(Strings.Current.DowngradeBlockedFormat,
+                    manifest.Product.Name, newer.Version, manifest.Product.Version);
+                if (silentRequested) { try { Console.Error.WriteLine(msg); } catch (IOException) { } }
+                else MessageBox.Show(msg, "Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 1638;   // ERROR_PRODUCT_VERSION
+            }
 
             // --- 2) Gerekliyse kendini yükselt -------------------------------
             // app.manifest 'asInvoker' olduğu için yetki kararını burada veriyoruz.

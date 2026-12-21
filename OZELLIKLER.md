@@ -169,7 +169,9 @@ dosyasına yazılır.
 | Grup | Bileşenler |
 |---|---|
 | .NET | .NET 10 / 9 / 8 Masaüstü Çalışma Zamanı, .NET 10 / 9 Çalışma Zamanı, ASP.NET Core 10 / 9 |
-| Diğer | Visual C++ 2015-2022 (x64), Python 3.14 (64 bit) |
+| Diğer | Visual C++ 2015-2022 (x64), .NET Framework 4.8, Edge WebView2, DirectX (Haziran 2010), Node.js LTS |
+| Java | Eclipse Temurin JRE 21 / 25 (LTS) |
+| Python | Python 3.13 / 3.14 / 3.15 (64 bit) — sürüm seçilebilir |
 
 - Kurulum sırasında hedef bilgisayarda denetlenir; sihirbaz durumlarını
   "✓ Yüklü" / "⬇ İndirilecek" olarak gösterir
@@ -213,6 +215,34 @@ Arayüzü olmayan ama `.sbproj` içindeki `manifest` bölümünde tanımlanabile
 - **Eski kapatma kancası (`preUninstallArguments`):** kaldırmadan önce çalışan
   uygulamaya kapatma argümanı gönderir (ör. sanal diski ayırma), kapanmasını
   bekler.
+
+### Yayın & Güncelleme sekmesi
+
+- **Kod imzalama:** Setup.exe (ve web paketi) derlemeden sonra signtool ile
+  Authenticode imzalanır; .pfx dosyası + parola ya da depodaki sertifikanın
+  parmak izi (EV/donanım anahtarı), RFC 3161 zaman damgası. signtool Windows
+  SDK'da otomatik bulunur. Parola proje dosyasına yazılmaz; `--build` ile
+  `SETUPBUILDER_SIGN_PASSWORD` ortam değişkeninden okunur. İmza payload'un
+  arkasına eklenir; motor paketi imzalı dosyada da bulur, bütünlük korunur.
+- **Web kurulum paketi:** tam Setup.exe'nin yanında dosya içermeyen küçük bir
+  `<ad>-Web.exe` üretilir. Kurulum sırasında tam paketi verilen https adresinden
+  indirir (`{version}`/`{file}` yer tutucuları), SHA-256 ve ürün/sürüm eşleşmesini
+  doğrular, dosyaları oradan kurar. Sessiz ve taşınabilir kurulumda da çalışır.
+- **Otomatik güncelleme:** kaynak GitHub deposu (en son yayın, dosya kalıbı ile)
+  ya da bir JSON akışı. Güncelleyici kurulum klasöründeki `Uninstall.exe --update`:
+  yeni sürüm varsa sorar, indirir, SHA-256 doğrular (GitHub dosya özeti ya da
+  `SHA256SUMS.txt`) ve kurulumu başlatır. İsteğe bağlı "Güncelleştirmeleri
+  Denetle" Başlat Menüsü kısayolu ve oturum açılışında arka planda denetim.
+
+### Sürüm yükseltme
+
+Aynı Ürün Kodu ile kurulmuş önceki sürüm otomatik algılanır: karşılama sayfası
+"1.0 kurulu → 1.1'e yükseltilecek" (ya da onarım) bilgisini gösterir, kurulum
+mevcut klasöre yapılır ve yeni sürümde artık bulunmayan eski dosyalar,
+kısayollar ve kayıtlar temizlenir. Daha yeni bir sürüm kuruluysa kurulum durur
+(çıkış kodu 1638); "Kaynak & Kurulum" sekmesinden sürüm düşürmeye izin
+verilebilir. Ön koşullar dosyalardan önce kurulur; bir bileşen kurulamazsa
+eski sürüme dokunulmaz.
 
 ### Hakkında penceresi
 
@@ -274,9 +304,12 @@ yapılan her şey geri alınır.** Yarım kurulum kalmaz.
 | `Setup.exe /silent [--dir=<klasör>]` | Sessiz kurulum |
 | `Uninstall.exe --uninstall` | Kaldırma sihirbazı |
 | `Uninstall.exe --uninstall /silent` | Sessiz kaldırma |
+| `Uninstall.exe --update` | Güncellemeleri denetle (sonucu her durumda bildirir) |
+| `Uninstall.exe --update --background` | Yalnızca yeni sürüm varsa sorar |
+| `Uninstall.exe --update /silent` | Sormadan indirir ve sessiz kurar |
 
 Setup.exe'nin çıkış kodları: `0` başarılı, `1223` iptal, `1603` hata, `5` yönetici
-izni reddedildi.
+izni reddedildi, `1638` daha yeni sürüm zaten kurulu.
 
 Kurulum yönetici olarak çalıştıysa "şimdi çalıştır" seçeneği uygulamayı
 standart kullanıcı oturumunda başlatır (yönetici olarak açılmaz).
@@ -326,7 +359,7 @@ Ayrıntılar ve lisans metinleri: `THIRD-PARTY-NOTICES.txt`.
 
 ## Bilinen sınırlamalar
 
-- Üretilen Setup.exe imzasızdır; SmartScreen uyarısını kaldırmak için Setup.exe
-  **üretildikten sonra** kod imzalama sertifikasıyla imzalanmalıdır.
+- Kod imzalama için bir sertifika gerekir; SmartScreen itibarı sertifikaya zamanla bağlanır.
+- Uninstall.exe imzasızdır (Setup.exe'nin dilimi olduğu için imzası taşınamaz).
 - Onarma ve değiştirme (Repair/Modify) desteklenmez.
 - Paket başına tek sihirbaz dili.

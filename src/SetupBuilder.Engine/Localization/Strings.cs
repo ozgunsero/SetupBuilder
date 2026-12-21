@@ -43,6 +43,44 @@ public sealed class Strings
         "Click Next to continue.");
     public string PublisherFormat => T("Yayıncı: {0}", "Publisher: {0}");
 
+    // --- Sürüm yükseltme ---
+    public string UpgradeWelcomeTitle => T("Güncelleme Sihirbazı", "Upgrade Wizard");
+    public string UpgradeInfoFormat => T(
+        "Bilgisayarınızda {0} {1} sürümü kurulu. Bu sihirbaz onu {2} sürümüne yükseltecek; ayarlarınız ve verileriniz korunur.",
+        "{0} {1} is installed on this computer. This wizard will upgrade it to version {2}; your settings and data are kept.");
+    public string ReinstallInfoFormat => T(
+        "{0} {1} zaten kurulu. Devam ederseniz aynı sürüm yeniden kurulur (onarım).",
+        "{0} {1} is already installed. If you continue, the same version will be reinstalled (repair).");
+    public string DowngradeInfoFormat => T(
+        "Bilgisayarınızda daha yeni bir sürüm ({1}) kurulu. Devam ederseniz {0} {2} sürümüne geri dönülecek.",
+        "A newer version ({1}) is installed on this computer. If you continue, {0} will be downgraded to version {2}.");
+    public string DowngradeBlockedFormat => T(
+        "{0} uygulamasının daha yeni bir sürümü ({1}) zaten kurulu.\r\n\r\nBu kurulum paketi daha eski {2} sürümünü içeriyor. Eski sürümü kurmak için önce mevcut sürümü kaldırın.",
+        "A newer version of {0} ({1}) is already installed.\r\n\r\nThis package contains the older version {2}. Uninstall the current version first if you want to install the older one.");
+    public string UpgradeButton => T("&Güncelle", "&Upgrade");
+
+    // --- Web kurulum paketi ---
+    public string DownloadingPackageLabel => T("Kurulum dosyaları indiriliyor...", "Downloading setup files...");
+    public string DownloadingPackageName => T("Kurulum paketi", "Setup package");
+    public string WebPackageMismatch => T(
+        "İndirilen kurulum paketi bu ürünün beklenen sürümüne ait değil.",
+        "The downloaded setup package does not match the expected product version.");
+    public string WebInstallerNoteFormat => T(
+        "Kurulum sırasında yaklaşık {0} indirilecek; internet bağlantısı gerekir.",
+        "About {0} will be downloaded during setup; an internet connection is required.");
+
+    // --- Güncelleme ---
+    public string UpdateTitle => T("Güncelleme", "Update");
+    public string UpdateCheckShortcutFormat => T("{0} Güncelleştirmeleri Denetle", "Check for {0} Updates");
+    public string UpdateNotConfigured => T("Bu uygulama için güncelleme kaynağı tanımlanmamış.", "No update source is configured for this application.");
+    public string UpdateUpToDateFormat => T("{0} güncel. (Kurulu sürüm: {1})", "{0} is up to date. (Installed version: {1})");
+    public string UpdateAvailableFormat => T(
+        "{0} için yeni bir sürüm var.\r\n\r\nKurulu sürüm: {1}\r\nYeni sürüm: {2}\r\n{3}\r\nŞimdi indirip kurmak ister misiniz?",
+        "A new version of {0} is available.\r\n\r\nInstalled version: {1}\r\nNew version: {2}\r\n{3}\r\nDo you want to download and install it now?");
+    public string UpdateCheckFailedFormat => T("Güncelleme denetlenemedi:\r\n\r\n{0}", "Could not check for updates:\r\n\r\n{0}");
+    public string UpdateDownloadingFormat => T("{0} {1} indiriliyor...", "Downloading {0} {1}...");
+    public string UpdateFailedFormat => T("Güncelleme indirilemedi:\r\n\r\n{0}", "The update could not be downloaded:\r\n\r\n{0}");
+
     // --- Ekran görüntüleri ---
     public string ScreenshotsTitle => T("Uygulamaya Göz Atın", "Take a Look");
     public string ScreenshotsSubtitle => T(

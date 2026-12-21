@@ -83,6 +83,25 @@ public static class ManifestValidator
                 issues.Add(new(field, "İndirme adresi geçerli bir https adresi olmalıdır."));
         }
 
+        // --- Güncelleme ---
+        if (m.Update is { } up)
+        {
+            if (!string.IsNullOrWhiteSpace(up.GitHubRepository) &&
+                !Regex.IsMatch(up.GitHubRepository.Trim(), @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
+                issues.Add(new("Update.GitHubRepository", "GitHub deposu \"sahip/depo\" biçiminde olmalıdır (ör. ozgunsero/SetupBuilder)."));
+            if (!string.IsNullOrWhiteSpace(up.FeedUrl) && !IsHttps(up.FeedUrl))
+                issues.Add(new("Update.FeedUrl", "Güncelleme akışı geçerli bir https adresi olmalıdır."));
+        }
+
+        // --- Web kurulum paketi ---
+        if (!string.IsNullOrWhiteSpace(m.Payload.RemotePackageUrl))
+        {
+            if (!IsHttps(m.Payload.RemotePackageUrl))
+                issues.Add(new("Payload.RemotePackageUrl", "Tam paketin adresi geçerli bir https adresi olmalıdır."));
+            if (m.Payload.RemotePackageSha256 is not { Length: 64 } h || !h.All(Uri.IsHexDigit))
+                issues.Add(new("Payload.RemotePackageSha256", "Tam paketin SHA-256 özeti eksik ya da geçersiz."));
+        }
+
         // --- Lisans ---
         if (m.License is { } lic && string.IsNullOrWhiteSpace(lic.AssetName))
             issues.Add(new("License.AssetName", "Lisans etkinken dosya adı boş olamaz."));
@@ -111,6 +130,9 @@ public static class ManifestValidator
                 issues.Add(new($"{field}[{i}]", "Zaman aşımı 1 ile 3600 saniye arasında olmalıdır."));
         }
     }
+
+    private static bool IsHttps(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
 
     /// <summary>Kısayol: manifest geçerli mi?</summary>
     public static bool IsValid(InstallManifest m) => Validate(m).Count == 0;

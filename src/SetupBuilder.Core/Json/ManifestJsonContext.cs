@@ -21,6 +21,7 @@ namespace SetupBuilder.Core.Json;
 [JsonSerializable(typeof(InstallManifest))]
 [JsonSerializable(typeof(InstallationRecord))]
 [JsonSerializable(typeof(PrerequisiteItem))]
+[JsonSerializable(typeof(UpdateOptions))]
 [JsonSerializable(typeof(CustomConfigPageOptions))]
 [JsonSerializable(typeof(CustomConfigField))]
 [JsonSerializable(typeof(Dictionary<string, string>))]

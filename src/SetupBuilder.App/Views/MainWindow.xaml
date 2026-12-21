@@ -213,6 +213,11 @@
                         <CheckBox Content="Sihirbazda 'Taşınabilir (portable)' kurulum seçeneği sun" IsChecked="{Binding AllowPortableMode}" />
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    Text="Açıksa Setup.exe, kullanıcıya Normal ve Taşınabilir kurulum arasında seçim yaptırır. Taşınabilir modda dosyalar seçilen klasöre (ör. USB bellek) çıkarılır; yönetici izni istenmez, kısayol, kayıt defteri girdisi ve Uninstall.exe oluşturulmaz. Kaldırmak için klasörü silmek yeterlidir." />
+
+                        <TextBlock Text="Sürüm Yükseltme" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Daha yeni sürüm kuruluyken bu (eski) sürümün kurulmasına izin ver" IsChecked="{Binding AllowDowngrade}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Setup.exe aynı Ürün Kodu ile kurulmuş önceki sürümü otomatik algılar: karşılama sayfasında '1.0 kurulu → 1.1'e yükseltilecek' yazar, mevcut kurulum klasörünü kullanır ve yeni sürümde olmayan eski dosyaları temizler. Bu seçenek kapalıyken daha yeni bir sürüm kuruluysa kurulum durur (çıkış kodu 1638). Sürümler arasında Ürün Kodunu DEĞİŞTİRMEYİN." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -735,6 +740,67 @@
                                     Command="{Binding BrowseBannerCommand}" />
                             <TextBox Text="{Binding BannerSourcePath}" />
                         </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ========== Yayın & Güncelleme ========== -->
+            <TabItem Header="Yayın &amp; Güncelleme">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Kod İmzalama" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Üretilen Setup.exe'yi Authenticode ile imzala" IsChecked="{Binding SigningEnabled}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="İmzasız kurulum dosyaları internetten indirildiğinde SmartScreen 'tanınmayan uygulama' uyarısı verir. İmzalı dosyada yayıncı adınız görünür. Bir kod imzalama sertifikası (.pfx) ya da Windows sertifika deposundaki bir sertifika gerekir." />
+                        <StackPanel IsEnabled="{Binding SigningEnabled}">
+                            <TextBlock Text="Sertifika dosyası (.pfx)" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                        Command="{Binding BrowseCertificateCommand}" />
+                                <TextBox Text="{Binding SigningCertificatePath}" />
+                            </DockPanel>
+                            <TextBlock Text="Sertifika parolası (kaydedilmez)" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox x:Name="SigningPasswordBox" PasswordChanged="SigningPasswordBox_PasswordChanged" />
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="Parola proje dosyasına yazılmaz. Komut satırı derlemesinde (--build) SETUPBUILDER_SIGN_PASSWORD ortam değişkeninden okunur." />
+                            <TextBlock Text="ya da depodaki sertifikanın parmak izi (SHA-1)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding SigningThumbprint}" FontFamily="Consolas" />
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="Donanım anahtarındaki (EV) sertifikalar için. İkisi de boşsa signtool uygun sertifikayı kendisi seçer." />
+                            <TextBlock Text="Zaman damgası sunucusu" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding SigningTimestampUrl}" />
+                            <TextBlock Text="signtool.exe yolu (boşsa Windows SDK'da aranır)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding SignToolPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{Binding SignToolStatus}" />
+                        </StackPanel>
+
+                        <TextBlock Text="Web Kurulum Paketi" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Tam Setup.exe'nin yanında küçük bir web kurulum paketi (-Web.exe) de üret" IsChecked="{Binding WebInstallerEnabled}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Web paketi uygulama dosyalarını içermez; kurulum sırasında tam Setup.exe'yi aşağıdaki adresten indirir, SHA-256 ile doğrular ve dosyaları oradan kurar. Tam Setup.exe'yi bu adrese yüklemeyi unutmayın. {version} ve {file} yer tutucuları ürün sürümü ve dosya adıyla değiştirilir." />
+                        <StackPanel IsEnabled="{Binding WebInstallerEnabled}">
+                            <TextBlock Text="Tam paketin indirme adresi (https)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding WebInstallerPackageUrl}" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Örnek: https://github.com/sahip/depo/releases/download/v{version}/{file}" />
+                        </StackPanel>
+
+                        <TextBlock Text="Otomatik Güncelleme" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Kurulan uygulama yeni sürümleri denetleyip kurabilsin" IsChecked="{Binding UpdateEnabled}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Güncelleyici kurulum klasöründeki Uninstall.exe'dir: 'Uninstall.exe --update' en son sürümü denetler, daha yeniyse sorar, indirip SHA-256 ile doğrular ve kurulumu başlatır. Uygulamanız kendi menüsünden de bu komutu çağırabilir ('/silent' ile sormadan, '--background' ile yalnızca yeni sürüm varsa sorarak)." />
+                        <StackPanel IsEnabled="{Binding UpdateEnabled}">
+                            <TextBlock Text="GitHub deposu (sahip/depo)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding UpdateGitHubRepository}" />
+                            <TextBlock Text="Kurulum dosyası kalıbı (GitHub sürümündeki dosya)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding UpdateAssetPattern}" Width="260" HorizontalAlignment="Left" />
+                            <TextBlock Text="ya da JSON akışı adresi (https)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding UpdateFeedUrl}" />
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="Akış biçimi: { &quot;version&quot;: &quot;1.2.0&quot;, &quot;url&quot;: &quot;https://.../Setup.exe&quot;, &quot;sha256&quot;: &quot;...&quot;, &quot;notes&quot;: &quot;...&quot; }" />
+                            <CheckBox Content="Başlat Menüsüne 'Güncelleştirmeleri Denetle' kısayolu ekle" IsChecked="{Binding UpdateCreateCheckShortcut}" Margin="0,8,0,0" />
+                            <CheckBox Content="Oturum açılışında arka planda denetle (yeni sürüm yoksa hiçbir şey göstermez)" IsChecked="{Binding UpdateCheckAtLogon}" />
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

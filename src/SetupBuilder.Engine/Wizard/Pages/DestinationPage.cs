@@ -178,7 +178,12 @@ public sealed class DestinationPage : WizardPage
         if (free is null) return Fail(s.DriveNotFound);
         if (free.Value < context.Manifest.Install.RequiredDiskBytes) return Fail(s.NotEnoughSpace);
 
-        if (askIfNotEmpty && Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any())
+        // Yükseltme/onarım: mevcut kurulumun klasörü elbette doludur; sorma.
+        var isExistingInstall = !context.PortableMode && context.Existing?.InstallLocation is { } loc &&
+            string.Equals(Path.TrimEndingDirectorySeparator(full), Path.TrimEndingDirectorySeparator(loc),
+                          StringComparison.OrdinalIgnoreCase);
+
+        if (askIfNotEmpty && !isExistingInstall && Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any())
         {
             if (!context.Manifest.Install.AllowOverwriteExisting)
                 return Fail(s.OverwriteNotAllowed);

@@ -98,6 +98,51 @@ public static class UninstallShortcut
     }
 
     /// <summary>
+    /// Başlat Menüsüne "Güncelleştirmeleri denetle" kısayolu koyar
+    /// (hedef: <c>Uninstall.exe --update</c>, simge: uygulamanın kendisi).
+    /// </summary>
+    public static void CreateUpdateShortcut(
+        WizardContext context, InstallationRecord record, string uninstallerPath, string installPath)
+    {
+        var manifest = context.Manifest;
+        try
+        {
+            var perMachine = manifest.Install.Scope == InstallScope.PerMachine;
+            var targetDir = Environment.GetFolderPath(perMachine
+                ? Environment.SpecialFolder.CommonPrograms
+                : Environment.SpecialFolder.Programs);
+
+            if (!string.IsNullOrWhiteSpace(manifest.Shortcuts.StartMenuFolderName))
+            {
+                targetDir = Path.Combine(targetDir, PathTokens.SanitizeFolderName(manifest.Shortcuts.StartMenuFolderName!));
+                if (!Directory.Exists(targetDir))
+                {
+                    Directory.CreateDirectory(targetDir);
+                    record.StartMenuFolder ??= targetDir;
+                }
+            }
+
+            var displayName = string.IsNullOrWhiteSpace(manifest.Shortcuts.ShortcutDisplayName)
+                ? manifest.Product.Name
+                : manifest.Shortcuts.ShortcutDisplayName!;
+            var shortcutPath = Path.Combine(targetDir, PathTokens.SanitizeFolderName(
+                string.Format(Strings.Current.UpdateCheckShortcutFormat, displayName)) + ".lnk");
+
+            var icon = File.Exists(context.MainExecutablePath) ? context.MainExecutablePath : null;
+            ShortcutService.Create(shortcutPath, uninstallerPath, installPath,
+                string.Format(Strings.Current.UpdateCheckShortcutFormat, displayName), icon,
+                Uninstall.UpdateRunner.UpdateSwitch);
+
+            record.Shortcuts.Add(shortcutPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or System.Runtime.InteropServices.COMException)
+        {
+            // Kolaylık kısayolu; kurulumu durdurmaz.
+        }
+    }
+
+    /// <summary>
     /// Paketteki kaldırma ikonunu kurulum dizinine çıkarır.
     /// </summary>
     /// <remarks>

@@ -60,6 +60,15 @@ public sealed class InstallationRecord
     /// <summary>Kurulum zamanı (UTC).</summary>
     public DateTimeOffset InstalledAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
+    /// <summary>Kurulumun dil kodu ("tr"/"en"); kaldırıcı ve güncelleyici iletileri için.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>Güncelleme ayarları (manifest'ten kopya); güncelleyici bunları okur.</summary>
+    public Manifest.UpdateOptions? Update { get; set; }
+
+    /// <summary>Oturum açılışında güncelleme denetimi için yazılan HKCU Run değer adı (varsa).</summary>
+    public string? UpdateCheckRegistryValueName { get; set; }
+
     /// <summary>Oluşturulduysa HKCU\...\Run altındaki otomatik başlatma kayıt adı.</summary>
     public string? AutoStartRegistryValueName { get; set; }
 

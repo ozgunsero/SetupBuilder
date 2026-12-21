@@ -73,4 +73,39 @@ public sealed class BuilderProject
 
     /// <summary>Hariç tutulacak dosya kalıpları (satır başına bir kalıp).</summary>
     public string ExcludePatterns { get; set; } = "*.pdb";
+
+    /// <summary>Kod imzalama ayarları (parola hariç).</summary>
+    public SigningSettings Signing { get; set; } = new();
+
+    /// <summary>Web kurulum paketi ayarları.</summary>
+    public WebInstallerSettings WebInstaller { get; set; } = new();
+}
+
+/// <summary>
+/// Kod imzalama ayarları. Parola güvenlik nedeniyle proje dosyasına YAZILMAZ:
+/// arayüzde her oturumda girilir ya da <c>SETUPBUILDER_SIGN_PASSWORD</c> ortam
+/// değişkeninden okunur.
+/// </summary>
+public sealed class SigningSettings
+{
+    public bool Enabled { get; set; }
+    public string? CertificatePath { get; set; }
+    public string? CertificateThumbprint { get; set; }
+    public string? TimestampUrl { get; set; } = Core.Payload.CodeSigningOptions.DefaultTimestampUrl;
+    public string? SignToolPath { get; set; }
+}
+
+/// <summary>
+/// Web kurulum paketi: tam Setup.exe'nin yanında, dosyaları içermeyen küçük bir
+/// "-Web.exe" de üretilir. Web paketi kurulum sırasında tam paketi
+/// <see cref="PackageUrl"/> adresinden indirir.
+/// </summary>
+public sealed class WebInstallerSettings
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>
+    /// Tam Setup.exe'nin yayınlanacağı https adresi (ör. GitHub Releases indirme bağlantısı).
+    /// </summary>
+    public string? PackageUrl { get; set; }
 }

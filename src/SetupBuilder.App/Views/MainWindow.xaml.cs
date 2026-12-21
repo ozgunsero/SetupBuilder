@@ -29,4 +29,10 @@ public partial class MainWindow : Window
     /// <summary>Hakkında penceresi yalnızca görünüm işidir; ViewModel'e taşınmaz.</summary>
     private void OnAboutClick(object sender, RoutedEventArgs e)
         => new AboutWindow { Owner = this }.ShowDialog();
+
+    /// <summary>PasswordBox bağlanamaz (güvenlik gereği); değeri ViewModel'e elle aktar.</summary>
+    private void SigningPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.SigningPassword = SigningPasswordBox.Password;
+    }
 }

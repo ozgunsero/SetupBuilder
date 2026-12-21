@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using SetupBuilder.Core.Manifest;
 using SetupBuilder.Engine.Interop;
@@ -20,7 +20,8 @@ public static class ShortcutService
         string targetPath,
         string workingDirectory,
         string? description = null,
-        string? iconPath = null)
+        string? iconPath = null,
+        string? arguments = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(shortcutPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
@@ -33,6 +34,7 @@ public static class ShortcutService
         {
             link.SetPath(targetPath);
             link.SetWorkingDirectory(workingDirectory);
+            if (!string.IsNullOrWhiteSpace(arguments)) link.SetArguments(arguments);
 
             // Açıklama 260 karakterle sınırlıdır; taşarsa COM hata döner.
             if (!string.IsNullOrWhiteSpace(description))

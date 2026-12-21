@@ -203,6 +203,14 @@ public sealed class InstallModePage : WizardPage
             return true;
         }
 
+        // Daha yeni sürüm kuruluyken normal kurulum engellenir (taşınabilir serbest).
+        if (Context.IsDowngradeBlocked)
+        {
+            MessageBox.Show(this, Context.DowngradeBlockedMessage, Context.S.Warning,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
         var needsElevation = Context.Manifest.Install.Scope == InstallScope.PerMachine
                              && !Elevation.IsElevated();
         if (!needsElevation) return true;

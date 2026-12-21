@@ -28,6 +28,12 @@ public sealed class PrerequisiteItem
     /// <summary>Belirli bir sayısal/metin eşitliği bekleniyorsa (ör. "1").</summary>
     public string? RegistryExpectedValue { get; set; }
 
+    /// <summary>
+    /// Değer en az bu sürüm/sayı olmalı (ör. .NET Framework "Release" ≥ 528040 ya da
+    /// WebView2 "pv" ≥ "100.0"). Sayılar ve noktalı sürümler karşılaştırılır.
+    /// </summary>
+    public string? RegistryMinimumValue { get; set; }
+
     /// <summary>64-bit yanında 32-bit (WOW6432Node) registry görünümü de kontrol edilsin mi?</summary>
     public bool CheckWow6432Node { get; set; } = true;
 

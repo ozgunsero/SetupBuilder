@@ -137,6 +137,7 @@ public sealed class ProgressPage : WizardPage
         {
             PayloadPhase.Extracting => Context.S.ProgressTitle,
             PayloadPhase.InstallingPrerequisites => Context.S.PrerequisitesInstallingLabel,
+            PayloadPhase.DownloadingPackage => Context.S.DownloadingPackageLabel,
             PayloadPhase.Completed => Context.S.FinalizingLabel,
             _ => Context.S.PreparingLabel
         };

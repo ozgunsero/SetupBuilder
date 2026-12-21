@@ -90,6 +90,12 @@ public sealed class InstallOptions
     /// </summary>
     public List<InstallCommand> PreUninstallCommands { get; set; } = [];
 
+    /// <summary>
+    /// Daha yeni bir sürüm kuruluyken bu (daha eski) sürümün kurulmasına izin verilsin mi?
+    /// Kapalıysa kurulum "daha yeni sürüm zaten kurulu" diyerek durur (çıkış kodu 1638).
+    /// </summary>
+    public bool AllowDowngrade { get; set; }
+
     /// <summary>Ek görevler sayfasında "Windows ile başlat" seçeneği sunulsun mu?</summary>
     public bool OfferAutoStart { get; set; }
 

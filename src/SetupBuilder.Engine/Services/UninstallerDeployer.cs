@@ -28,10 +28,15 @@ public static class UninstallerDeployer
         var targetPath = Path.Combine(installPath, ManifestConstants.UninstallerFileName);
 
         using var source = new FileStream(selfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var target = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var target = new FileStream(targetPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
         // Yalnızca payload'dan ÖNCEKİ kısmı kopyala.
         CopyExactly(source, target, footer.PayloadOffset);
+
+        // Setup.exe imzalıysa PE başlığı, kopyada artık bulunmayan sertifika
+        // tablosunu gösterir; Windows böyle bir dosyayı bozuk sayabilir. Girdiyi
+        // temizleyip Uninstall.exe'yi düzgün, imzasız bir exe olarak bırak.
+        PeSecurityDirectory.Clear(target);
 
         return targetPath;
     }

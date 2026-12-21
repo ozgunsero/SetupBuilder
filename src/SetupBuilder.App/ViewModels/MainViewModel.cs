@@ -215,6 +215,41 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _outputSetupPath = string.Empty;
     [ObservableProperty] private CompressionMethod _compression = CompressionMethod.Brotli;
 
+    // --- Sürüm yükseltme -------------------------------------------------
+    /// <summary>Daha yeni sürüm kuruluyken eski sürümün kurulmasına izin ver.</summary>
+    [ObservableProperty] private bool _allowDowngrade;
+
+    // --- Otomatik güncelleme ---------------------------------------------
+    [ObservableProperty] private bool _updateEnabled;
+    /// <summary>GitHub deposu ("sahip/depo").</summary>
+    [ObservableProperty] private string _updateGitHubRepository = string.Empty;
+    /// <summary>GitHub yerine JSON akışı.</summary>
+    [ObservableProperty] private string _updateFeedUrl = string.Empty;
+    [ObservableProperty] private string _updateAssetPattern = "*Setup*.exe";
+    [ObservableProperty] private bool _updateCreateCheckShortcut = true;
+    [ObservableProperty] private bool _updateCheckAtLogon;
+
+    // --- Kod imzalama ----------------------------------------------------
+    [ObservableProperty] private bool _signingEnabled;
+    [ObservableProperty] private string _signingCertificatePath = string.Empty;
+    /// <summary>PFX parolası. Proje dosyasına YAZILMAZ.</summary>
+    [ObservableProperty] private string _signingPassword = string.Empty;
+    [ObservableProperty] private string _signingThumbprint = string.Empty;
+    [ObservableProperty] private string _signingTimestampUrl = CodeSigningOptions.DefaultTimestampUrl;
+    [ObservableProperty] private string _signToolPath = string.Empty;
+
+    /// <summary>Bulunan signtool.exe (bilgi amaçlı).</summary>
+    public string SignToolStatus => CodeSigner.LocateSignTool(NullIfBlank(SignToolPath)) is { } p
+        ? "signtool: " + p
+        : "signtool.exe bulunamadı (Windows SDK gerekli).";
+
+    partial void OnSignToolPathChanged(string value) => OnPropertyChanged(nameof(SignToolStatus));
+
+    // --- Web kurulum paketi ----------------------------------------------
+    [ObservableProperty] private bool _webInstallerEnabled;
+    /// <summary>Tam Setup.exe'nin yayınlanacağı adres. {version} ve {file} yer tutucuları desteklenir.</summary>
+    [ObservableProperty] private string _webInstallerPackageUrl = string.Empty;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
     private bool _isBusy;
@@ -345,6 +380,13 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var path = _dialogs.PickFile("InstallerEngine.exe şablonunu seçin", "Uygulama (*.exe)|*.exe");
         if (path is not null) EngineTemplatePath = path;
+    }
+
+    [RelayCommand]
+    private void BrowseCertificate()
+    {
+        var path = _dialogs.PickFile("Kod imzalama sertifikasını seçin", "Sertifika (*.pfx;*.p12)|*.pfx;*.p12");
+        if (path is not null) SigningCertificatePath = path;
     }
 
     [RelayCommand]
@@ -618,24 +660,42 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var result = await Task.Run(() => PayloadWriter.Build(request, progress));
 
-            ProgressValue = 100;
-            ProgressText = "Tamamlandı";
-
-            BuildSummary =
+            var summary =
                 $"Setup.exe üretildi: {result.SetupPath}\n" +
                 $"Dosya sayısı: {result.FileCount}\n" +
                 $"Ekran görüntüsü: {manifest.Ui.Screenshots.Count}\n" +
                 $"Açılmış boyut: {FormatBytes(result.UncompressedBytes)}\n" +
                 $"Sıkıştırılmış payload: {FormatBytes(result.CompressedBytes)} (oran %{result.Ratio * 100:0.0})\n" +
                 $"Toplam Setup.exe: {FormatBytes(result.TotalSetupBytes)}\n" +
-                $"SHA-256: {result.Sha256Hex}";
+                $"Payload SHA-256: {result.Sha256Hex}";
 
             if (result.IconMessage is { Length: > 0 } ikonMesaji)
             {
-                BuildSummary += "\nSimge: " + ikonMesaji;
+                summary += "\nSimge: " + ikonMesaji;
                 AppendLog("Simge: " + ikonMesaji);
             }
 
+            // --- Kod imzalama (payload eklendikten SONRA) -----------------
+            var signing = SigningEnabled ? CreateSigningOptions(manifest) : null;
+            if (signing is not null)
+            {
+                ProgressText = "İmzalanıyor...";
+                AppendLog("Setup.exe imzalanıyor...");
+                await Task.Run(() => CodeSigner.Sign(result.SetupPath, signing));
+                summary += "\nİmza: Authenticode ile imzalandı";
+                AppendLog("İmzalandı.");
+            }
+
+            // --- Web kurulum paketi -----------------------------------------
+            if (WebInstallerEnabled)
+            {
+                var webPath = await BuildWebInstallerAsync(manifest, result.SetupPath, assets, request.SetupIconRasterizer, signing, progress);
+                summary += $"\nWeb kurulum paketi: {webPath} ({FormatBytes(new FileInfo(webPath).Length)})";
+            }
+
+            ProgressValue = 100;
+            ProgressText = "Tamamlandı";
+            BuildSummary = summary;
             AppendLog("Derleme başarıyla tamamlandı.");
         }
         catch (PayloadException ex)
@@ -652,6 +712,74 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private CodeSigningOptions CreateSigningOptions(InstallManifest manifest) => new()
+    {
+        CertificatePath = NullIfBlank(SigningCertificatePath),
+        CertificatePassword = NullIfBlank(SigningPassword),
+        CertificateThumbprint = NullIfBlank(SigningThumbprint),
+        TimestampUrl = NullIfBlank(SigningTimestampUrl),
+        SignToolPath = NullIfBlank(SignToolPath),
+        Description = manifest.Product.Name
+    };
+
+    /// <summary>
+    /// Web paketinin indireceği adres: {version} ve {file} yer tutucuları
+    /// ürün sürümü ve tam Setup.exe'nin dosya adıyla değiştirilir.
+    /// </summary>
+    public static string ResolvePackageUrl(string template, string version, string fileName) =>
+        template.Trim()
+                .Replace("{version}", version, StringComparison.OrdinalIgnoreCase)
+                .Replace("{file}", Uri.EscapeDataString(fileName), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tam paketin yanına dosyasız "-Web.exe" üretir.</summary>
+    private async Task<string> BuildWebInstallerAsync(
+        InstallManifest fullManifest, string fullSetupPath, List<PayloadAsset> assets,
+        IconResourcePatcher.Rasterizer? icon, CodeSigningOptions? signing, IProgress<PayloadProgress> progress)
+    {
+        if (string.IsNullOrWhiteSpace(WebInstallerPackageUrl))
+            throw new PayloadException("Web kurulum paketi için tam paketin indirme adresi belirtilmedi.");
+
+        var fileName = Path.GetFileName(fullSetupPath);
+        var url = ResolvePackageUrl(WebInstallerPackageUrl, fullManifest.Product.Version, fileName);
+
+        string sha;
+        await using (var fs = File.OpenRead(fullSetupPath))
+            sha = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs));
+
+        var web = BuildManifest();
+        web.Install.RequiredDiskBytes = fullManifest.Install.RequiredDiskBytes;
+        web.Payload.FileCount = fullManifest.Payload.FileCount;
+        web.Payload.UncompressedBytes = fullManifest.Payload.UncompressedBytes;
+        web.Payload.Compression = CompressionMethod.Deflate;   // küçük paket; Brotli'nin geçici dosyasına gerek yok
+        web.Payload.RemotePackageUrl = url;
+        web.Payload.RemotePackageSha256 = sha;
+        web.Payload.RemotePackageBytes = new FileInfo(fullSetupPath).Length;
+
+        var webPath = Path.Combine(Path.GetDirectoryName(fullSetupPath)!,
+            Path.GetFileNameWithoutExtension(fullSetupPath) + "-Web.exe");
+
+        AppendLog($"Web kurulum paketi üretiliyor (indirme adresi: {url})...");
+        await Task.Run(() => PayloadWriter.Build(new PayloadBuildRequest
+        {
+            Manifest = web,
+            SourceDirectory = SourceDirectory,
+            EngineTemplatePath = EngineTemplatePath,
+            OutputSetupPath = webPath,
+            Assets = assets,
+            SetupIconRasterizer = icon,
+            MetadataOnly = true
+        }, progress));
+
+        if (signing is not null)
+        {
+            AppendLog("Web paketi imzalanıyor...");
+            await Task.Run(() => CodeSigner.Sign(webPath, signing));
+        }
+
+        AppendLog("Web paketi hazır. Tam Setup.exe'yi bu adrese yükleyin: " + url);
+        return webPath;
     }
 
     private void OnBuildProgress(PayloadProgress p)
@@ -706,6 +834,7 @@ public sealed partial class MainViewModel : ObservableObject
                 OfferRunAfterInstall = OfferRunAfterInstall,
                 AllowOverwriteExisting = AllowOverwriteExisting,
                 AllowPortableMode = AllowPortableMode,
+                AllowDowngrade = AllowDowngrade,
                 CloseRunningApplications = CloseRunningApplications,
                 AdditionalProcessesToClose = (AdditionalProcessesToClose ?? string.Empty)
                     .Split([';', ',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -724,6 +853,16 @@ public sealed partial class MainViewModel : ObservableObject
             // Arayüzde düzenlenmeyen bölümler: projeden okunduğu gibi korunur.
             CustomConfig = _korunanCustomConfig,
             Prerequisites = OnKosullariTopla(),
+            Update = UpdateEnabled
+                ? new UpdateOptions
+                {
+                    GitHubRepository = NullIfBlank(UpdateGitHubRepository),
+                    FeedUrl = NullIfBlank(UpdateFeedUrl),
+                    AssetPattern = string.IsNullOrWhiteSpace(UpdateAssetPattern) ? "*Setup*.exe" : UpdateAssetPattern.Trim(),
+                    CreateCheckShortcut = UpdateCreateCheckShortcut,
+                    CheckAtLogon = UpdateCheckAtLogon
+                }
+                : null,
             Shortcuts = new ShortcutOptions
             {
                 OfferDesktopShortcut = OfferDesktopShortcut,
@@ -781,7 +920,20 @@ public sealed partial class MainViewModel : ObservableObject
             .Select(s => new ScreenshotEntry(s.SourcePath, NullIfBlank(s.Caption)))
             .ToList(),
         ThemeImages = Theme.ToProjectImages(),
-        ExcludePatterns = ExcludePatterns
+        ExcludePatterns = ExcludePatterns,
+        Signing = new SigningSettings
+        {
+            Enabled = SigningEnabled,
+            CertificatePath = NullIfBlank(SigningCertificatePath),
+            CertificateThumbprint = NullIfBlank(SigningThumbprint),
+            TimestampUrl = NullIfBlank(SigningTimestampUrl),
+            SignToolPath = NullIfBlank(SignToolPath)
+        },
+        WebInstaller = new WebInstallerSettings
+        {
+            Enabled = WebInstallerEnabled,
+            PackageUrl = NullIfBlank(WebInstallerPackageUrl)
+        }
     };
 
     /// <summary>Proje nesnesini arayüze yükler.</summary>
@@ -872,6 +1024,25 @@ public sealed partial class MainViewModel : ObservableObject
 
         OutputSetupPath = project.OutputSetupPath;
         Compression = m.Payload.Compression;
+
+        AllowDowngrade = m.Install.AllowDowngrade;
+
+        UpdateEnabled = m.Update is not null;
+        UpdateGitHubRepository = m.Update?.GitHubRepository ?? string.Empty;
+        UpdateFeedUrl = m.Update?.FeedUrl ?? string.Empty;
+        UpdateAssetPattern = m.Update?.AssetPattern ?? "*Setup*.exe";
+        UpdateCreateCheckShortcut = m.Update?.CreateCheckShortcut ?? true;
+        UpdateCheckAtLogon = m.Update?.CheckAtLogon ?? false;
+
+        var sign = project.Signing ?? new SigningSettings();
+        SigningEnabled = sign.Enabled;
+        SigningCertificatePath = sign.CertificatePath ?? string.Empty;
+        SigningThumbprint = sign.CertificateThumbprint ?? string.Empty;
+        SigningTimestampUrl = sign.TimestampUrl ?? string.Empty;
+        SignToolPath = sign.SignToolPath ?? string.Empty;
+
+        WebInstallerEnabled = project.WebInstaller?.Enabled ?? false;
+        WebInstallerPackageUrl = project.WebInstaller?.PackageUrl ?? string.Empty;
     }
 
     // ===================================================================

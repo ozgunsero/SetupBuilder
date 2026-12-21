@@ -69,6 +69,8 @@ public static class UninstallService
             RegistryService.RemoveUninstallEntry(record.ProductCode, record.PerMachine);
         if (record.AutoStartRegistryValueName is not null)
             RegistryService.RemoveAutoStartEntry(record.AutoStartRegistryValueName);
+        if (record.UpdateCheckRegistryValueName is not null)
+            RegistryService.RemoveAutoStartEntry(record.UpdateCheckRegistryValueName);
 
         cancellationToken.ThrowIfCancellationRequested();
 

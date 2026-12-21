@@ -44,6 +44,13 @@ public sealed class PayloadBuildRequest
     /// </para>
     /// </remarks>
     public IconResourcePatcher.Rasterizer? SetupIconRasterizer { get; init; }
+
+    /// <summary>
+    /// Web kurulum paketi üretimi: kaynak klasör taranmaz, pakete yalnızca manifest ve
+    /// ekler (simge, lisans, görseller) girer. Manifest'teki dosya istatistikleri ve
+    /// <see cref="Manifest.PayloadInfo.RemotePackageUrl"/> çağıran tarafından doldurulmuş olmalıdır.
+    /// </summary>
+    public bool MetadataOnly { get; init; }
 }
 
 /// <summary>Başarılı bir derlemenin özeti.</summary>

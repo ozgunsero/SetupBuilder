@@ -33,8 +33,10 @@ public static class PayloadWriter
         // ---------------------------------------------------------------
         // 1) Girdi doğrulaması
         // ---------------------------------------------------------------
-        if (!Directory.Exists(request.SourceDirectory))
+        if (!request.MetadataOnly && !Directory.Exists(request.SourceDirectory))
             throw new PayloadException($"Kaynak klasör bulunamadı: {request.SourceDirectory}");
+        if (request.MetadataOnly && !request.Manifest.Payload.IsWebInstaller)
+            throw new PayloadException("Dosyasız paket yalnızca web kurulum paketi için üretilebilir.");
         if (!File.Exists(request.EngineTemplatePath))
             throw new PayloadException($"InstallerEngine.exe şablonu bulunamadı: {request.EngineTemplatePath}");
 
@@ -53,10 +55,21 @@ public static class PayloadWriter
         // ---------------------------------------------------------------
         progress?.Report(new(PayloadPhase.Scanning, null, 0, 0));
 
-        var sourceRoot = Path.GetFullPath(request.SourceDirectory);
-        var excludes = CompileExcludes(request.ExcludePatterns);
         var files = new List<(string FullPath, string RelativePath, long Length)>();
         long uncompressedTotal = 0;
+        var manifest = request.Manifest;
+
+        if (request.MetadataOnly)
+        {
+            // Web paketi: dosya yok; istatistikler tam paketten gelir.
+            manifest.BuiltAtUtc = DateTimeOffset.UtcNow;
+            manifest.BuilderVersion = ManifestConstants.BuilderVersion;
+            uncompressedTotal = manifest.Payload.UncompressedBytes;
+        }
+        else
+        {
+        var sourceRoot = Path.GetFullPath(request.SourceDirectory);
+        var excludes = CompileExcludes(request.ExcludePatterns);
 
         foreach (var full in Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories))
         {
@@ -86,7 +99,6 @@ public static class PayloadWriter
         // ---------------------------------------------------------------
         // 3) Manifest istatistiklerini doldur
         // ---------------------------------------------------------------
-        var manifest = request.Manifest;
         manifest.Payload.FileCount = files.Count;
         manifest.Payload.UncompressedBytes = uncompressedTotal;
         manifest.BuiltAtUtc = DateTimeOffset.UtcNow;
@@ -95,6 +107,7 @@ public static class PayloadWriter
         // Disk alanı belirtilmemişse, açılmış boyut + %10 pay ile tahmin et.
         if (manifest.Install.RequiredDiskBytes <= 0)
             manifest.Install.RequiredDiskBytes = (long)(uncompressedTotal * 1.10) + (5L * 1024 * 1024);
+        }
 
         // ---------------------------------------------------------------
         // 4) Arşivi geçici dosyaya kur

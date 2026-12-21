@@ -30,7 +30,10 @@ public sealed class WizardContext : IDisposable
         // Tema, sayfalardan önce hazır olmalı: sayfalar kurucularında renk/font kullanıyor.
         Theme = new WizardTheme(package, Manifest.Ui.Theme);
 
-        NormalInstallPath = PathTokens.Expand(Manifest.Install.DefaultInstallPath, Manifest);
+        // Ürün zaten kuruluysa (yükseltme/onarım) varsayılan klasör, mevcut kurulumun klasörüdür.
+        Existing = OperatingSystem.IsWindows() ? Services.ExistingInstallService.Find(Manifest) : null;
+        NormalInstallPath = Existing?.InstallLocation
+                            ?? PathTokens.Expand(Manifest.Install.DefaultInstallPath, Manifest);
         PortableInstallPath = DefaultPortablePath(Manifest);
         InstallPath = NormalInstallPath;
         CreateDesktopShortcut = Manifest.Shortcuts is { OfferDesktopShortcut: true, DesktopShortcutDefaultChecked: true };
@@ -39,8 +42,33 @@ public sealed class WizardContext : IDisposable
         CreateAutoStart = Manifest.Install is { OfferAutoStart: true, AutoStartDefaultChecked: true };
     }
 
-    /// <summary>Açık payload paketi (dosya çıkarma buradan yapılır).</summary>
+    /// <summary>Açık payload paketi (manifest ve ekler; tam pakette dosyalar da).</summary>
     public PayloadPackage Package { get; }
+
+    /// <summary>
+    /// Web kurulum paketinde indirilen tam paket. Dosyalar buradan çıkarılır.
+    /// <see cref="Services.InstallService"/> doldurur.
+    /// </summary>
+    public PayloadPackage? RemotePackage { get; set; }
+
+    /// <summary>Dosyaların çıkarılacağı paket.</summary>
+    public PayloadPackage FilesPackage => RemotePackage ?? Package;
+
+    /// <summary>Aynı ürünün sistemdeki önceki kurulumu (yoksa null).</summary>
+    public Services.ExistingInstallation? Existing { get; }
+
+    /// <summary>Daha yeni sürüm kurulu ve paket sürüm düşürmeye izin vermiyor mu?</summary>
+    public bool IsDowngradeBlocked =>
+        Existing?.Kind == Services.UpgradeKind.Downgrade && !Manifest.Install.AllowDowngrade;
+
+    public string DowngradeBlockedMessage => string.Format(S.DowngradeBlockedFormat,
+        Manifest.Product.Name, Existing?.Version, Manifest.Product.Version);
+
+    /// <summary>Kurulum, önceki kurulumun klasörüne mi yapılıyor (yükseltme/onarım)?</summary>
+    public bool IsInPlaceUpgrade =>
+        !PortableMode && Existing?.InstallLocation is { } loc &&
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(InstallPath)),
+                      Path.TrimEndingDirectorySeparator(Path.GetFullPath(loc)), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Kurulum tanımı.</summary>
     public InstallManifest Manifest => Package.Manifest;
@@ -146,5 +174,9 @@ public sealed class WizardContext : IDisposable
     public string MainExecutablePath =>
         Path.Combine(InstallPath, Manifest.Install.MainExecutable.Replace('/', Path.DirectorySeparatorChar));
 
-    public void Dispose() => Theme.Dispose();
+    public void Dispose()
+    {
+        Theme.Dispose();
+        RemotePackage?.Dispose();
+    }
 }

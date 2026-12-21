@@ -5,7 +5,7 @@
     "product": {
       "name": "Setup Builder",
       "publisher": "Ozgun Sero",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "productCode": "5b3c9e2a-7d41-4f8e-9a6b-2c1d0e4f8a17",
       "description": "Uygulamalar\u0131n\u0131z\u0131 tek dosyal\u0131k, temal\u0131 Setup.exe kurulum paketlerine d\u00F6n\u00FC\u015Ft\u00FCr\u00FCr.",
       "iconAssetName": "app.ico",

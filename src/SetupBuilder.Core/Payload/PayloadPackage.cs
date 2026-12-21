@@ -75,17 +75,13 @@ public sealed class PayloadPackage : IDisposable
             if (host.Length < PayloadFooter.Size)
                 throw new PayloadException("Dosya, payload etiketi içeremeyecek kadar küçük.");
 
-            var footerBytes = new byte[PayloadFooter.Size];
-            host.Seek(-PayloadFooter.Size, SeekOrigin.End);
-            host.ReadExactly(footerBytes);
-
-            if (!PayloadFooter.TryRead(footerBytes, out var footer))
+            if (!TryReadFooter(host, out var footer, out var footerPosition))
                 throw new PayloadException(
                     "Bu dosyada geçerli bir kurulum paketi bulunamadı. " +
                     "Setup.exe eksik indirilmiş veya bozulmuş olabilir.");
 
             var payloadEnd = footer.PayloadOffset + footer.PayloadLength;
-            if (payloadEnd > host.Length - PayloadFooter.Size)
+            if (payloadEnd > footerPosition)
                 throw new PayloadException("Payload etiketi dosya boyutuyla tutarsız; paket bozuk.");
 
             // --- 2) Bütünlük doğrulaması ----------------------------------------
@@ -147,6 +143,37 @@ public sealed class PayloadPackage : IDisposable
             TryDeleteTemp(tempPath);
             throw new PayloadException("Kurulum paketi açılamadı: " + ex.Message, ex);
         }
+    }
+
+    /// <summary>
+    /// Footer'ı bulur. İmzasız pakette son 64 bayttır; Authenticode ile imzalanmış
+    /// pakette sertifika tablosundan hemen önce, signtool'un 8 bayt hizalaması için
+    /// eklediği 0-7 baytlık dolgunun öncesindedir.
+    /// </summary>
+    public static bool TryReadFooter(Stream host, out PayloadFooter footer, out long footerPosition)
+    {
+        footer = default;
+        footerPosition = 0;
+
+        var end = PeSecurityDirectory.LogicalEnd(host);
+        var maxPadding = end == host.Length ? 0 : 7;
+        var buffer = new byte[PayloadFooter.Size];
+
+        for (var padding = 0; padding <= maxPadding; padding++)
+        {
+            var position = end - padding - PayloadFooter.Size;
+            if (position < 0) break;
+
+            host.Seek(position, SeekOrigin.Begin);
+            host.ReadExactly(buffer);
+            if (PayloadFooter.TryRead(buffer, out footer))
+            {
+                footerPosition = position;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Açılamayan paketin Brotli geçici dosyasını %TEMP%'te bırakmaz.</summary>

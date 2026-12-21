@@ -38,6 +38,9 @@ public sealed class InstallManifest
     /// <summary>Kurulum öncesi denetlenen ve eksikse sessiz kurulan ön-gereksinimler.</summary>
     public List<PrerequisiteItem> Prerequisites { get; set; } = [];
 
+    /// <summary>Otomatik güncelleme (null ise kapalı).</summary>
+    public UpdateOptions? Update { get; set; }
+
     /// <summary>İsteğe bağlı özel yapılandırma sayfası (null ise gösterilmez).</summary>
     public CustomConfigPageOptions? CustomConfig { get; set; }
 

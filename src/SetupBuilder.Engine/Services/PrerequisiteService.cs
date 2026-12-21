@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.Versioning;
@@ -125,100 +125,12 @@ public static class PrerequisiteService
     private static string Download(
         PrerequisiteItem item, string name, IProgress<PayloadProgress>? progress, CancellationToken cancellationToken)
     {
-        if (!Uri.TryCreate(item.DownloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidOperationException($"{name}: indirme adresi geçersiz ya da https değil: {item.DownloadUrl}");
-
         var folder = Path.Combine(Path.GetTempPath(), "SetupBuilder-prereq", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-
-        using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("SetupBuilder-InstallerEngine/1.0");
-
-        // Bağlantı kurulamazsa birkaç kez daha dene: kısa kesintiler kurulumu bozmasın.
-        const int attempts = 3;
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                return DownloadOnce(http, uri, folder, item, name, progress, cancellationToken);
-            }
-            catch (Exception ex) when (attempt < attempts && ex is HttpRequestException or IOException or TaskCanceledException
-                                       && !cancellationToken.IsCancellationRequested)
-            {
-                progress?.Report(new(PayloadPhase.InstallingPrerequisites, $"{name}: bağlantı hatası, yeniden deneniyor ({attempt + 1}/{attempts})...", 0, 0));
-                Thread.Sleep(TimeSpan.FromSeconds(2 * attempt));
-            }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException
-                                       && !cancellationToken.IsCancellationRequested)
-            {
-                throw new InvalidOperationException(
-                    $"{name} indirilemedi. İnternet bağlantınızı denetleyip kurulumu yeniden başlatın.\n\n{ex.Message}", ex);
-            }
-        }
+        var fallback = (string.IsNullOrWhiteSpace(item.Id) ? "prereq" : item.Id) + (item.IsMsi ? ".msi" : ".exe");
+        return FileDownloader.Download(item.DownloadUrl, folder, name, fallback, item.DownloadSha256,
+            (done, total, text) => progress?.Report(new(PayloadPhase.InstallingPrerequisites, text, done, total)),
+            cancellationToken);
     }
-
-    private static string DownloadOnce(
-        HttpClient http, Uri uri, string folder, PrerequisiteItem item, string name,
-        IProgress<PayloadProgress>? progress, CancellationToken cancellationToken)
-    {
-        // Bağlantı kurma ve başlıklar için makul bir süre; gövde için süre sınırı yok
-        // (yavaş bağlantıda 60 MB'lık bir kurucu dakikalar sürebilir).
-        using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        headerCts.CancelAfter(TimeSpan.FromSeconds(60));
-
-        using var response = http.Send(new HttpRequestMessage(HttpMethod.Get, uri),
-            HttpCompletionOption.ResponseHeadersRead, headerCts.Token);
-        response.EnsureSuccessStatusCode();
-
-        // Yönlendirme sonrası gerçek dosya adı (aka.ms → ...-10.0.16-win-x64.exe).
-        var finalUri = response.RequestMessage?.RequestUri ?? uri;
-        var fileName = Path.GetFileName(finalUri.LocalPath);
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            fileName = (string.IsNullOrWhiteSpace(item.Id) ? "prereq" : item.Id) + (item.IsMsi ? ".msi" : ".exe");
-
-        var target = Path.Combine(folder, fileName);
-        var total = response.Content.Headers.ContentLength ?? 0;
-
-        using (var source = response.Content.ReadAsStream(cancellationToken))
-        using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920))
-        {
-            var buffer = new byte[81920];
-            long done = 0;
-            var lastReport = Environment.TickCount64 - 1000;
-            int read;
-            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                output.Write(buffer, 0, read);
-                done += read;
-
-                if (Environment.TickCount64 - lastReport >= 200)
-                {
-                    lastReport = Environment.TickCount64;
-                    var sizeText = total > 0 ? $"{done / 1048576d:0.0} / {total / 1048576d:0.0} MB" : $"{done / 1048576d:0.0} MB";
-                    progress?.Report(new(PayloadPhase.InstallingPrerequisites, $"{name} indiriliyor... {sizeText}", done, total));
-                }
-            }
-
-            if (total > 0 && done != total)
-                throw new IOException($"İndirme yarım kaldı ({done}/{total} bayt).");
-        }
-
-        if (!string.IsNullOrWhiteSpace(item.DownloadSha256))
-        {
-            using var stream = File.OpenRead(target);
-            var actual = Convert.ToHexString(SHA256.HashData(stream));
-            if (!actual.Equals(item.DownloadSha256.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                stream.Dispose();
-                TryDeleteDownload(target);
-                throw new InvalidOperationException($"{name}: indirilen dosyanın SHA-256 özeti beklenenle eşleşmiyor.");
-            }
-        }
-
-        return target;
-    }
-
     // ===================================================================
     // Kurulum
     // ===================================================================
@@ -335,6 +247,15 @@ public static class PrerequisiteService
 
                 if (!string.IsNullOrWhiteSpace(item.RegistryExpectedValue))
                     return string.Equals(val.ToString(), item.RegistryExpectedValue, StringComparison.OrdinalIgnoreCase);
+
+                if (!string.IsNullOrWhiteSpace(item.RegistryMinimumValue))
+                {
+                    var text = val.ToString();
+                    // WebView2 kaldırıldığında "pv" değeri "0.0.0.0" olarak kalır.
+                    return ProductVersion.IsValid(text) &&
+                           ProductVersion.Compare(text, "0.0.0.1") >= 0 &&
+                           ProductVersion.Compare(text, item.RegistryMinimumValue) >= 0;
+                }
 
                 return true;
             }

@@ -42,10 +42,13 @@ public sealed class InstallService
             ProductCode = manifest.Product.ProductCode.ToString("B"),
             InstallPath = targetPath,
             PerMachine = manifest.Install.Scope == Core.Manifest.InstallScope.PerMachine,
-            InstalledAtUtc = DateTimeOffset.UtcNow
+            InstalledAtUtc = DateTimeOffset.UtcNow,
+            Language = manifest.Ui.Language,
+            Update = manifest.Update is { IsConfigured: true } ? manifest.Update : null
         };
 
         var rootCreated = !Directory.Exists(targetPath);
+        string? downloadedPackage = null;
 
         try
         {
@@ -53,8 +56,27 @@ public sealed class InstallService
             Directory.CreateDirectory(targetPath);
             if (rootCreated) record.Directories.Add(targetPath);
 
+            // --- 1b) Eksik ön-gereksinimleri sessiz kur --------------------------
+            // Dosyalardan ÖNCE: bileşen kurulamazsa (ör. UAC reddi) yükseltmede eski
+            // sürümün dosyalarına hiç dokunulmamış olur.
+            // Denetim burada yeniden yapılır: sessiz kurulumda sayfa hiç gösterilmez,
+            // sihirbazda ise sayfa ile bu an arasında kullanıcı bileşeni kurmuş olabilir.
+            if (!context.PortableMode && OperatingSystem.IsWindows() &&
+                PrerequisiteService.GetMissing(manifest.Prerequisites ?? []) is { Count: > 0 } missing)
+            {
+                PrerequisiteService.InstallMissing(
+                    missing,
+                    targetPath,
+                    progress,
+                    cancellationToken);
+            }
+
+            // --- 1c) Web kurulum paketi: dosyaları içeren tam paketi indir ---------
+            if (manifest.Payload.IsWebInstaller && context.RemotePackage is null)
+                downloadedPackage = DownloadFullPackage(context, progress, cancellationToken);
+
             // --- 2) Dosyaları çıkar --------------------------------------------
-            var extraction = context.Package.ExtractFiles(targetPath, progress, cancellationToken);
+            var extraction = context.FilesPackage.ExtractFiles(targetPath, progress, cancellationToken);
             record.Files.AddRange(extraction.Files);
             // Klasörler en derinden köke doğru; kök dizini en sona koy.
             record.Directories.InsertRange(0, extraction.Directories);
@@ -65,19 +87,6 @@ public sealed class InstallService
             // bu yüzden envanter de yazılmaz (kaldırmak = klasörü silmek).
             if (context.PortableMode)
                 return record;
-
-            // --- 2b) Eksik ön-gereksinimleri sessiz kur --------------------------
-            // Denetim burada yeniden yapılır: sessiz kurulumda sayfa hiç gösterilmez,
-            // sihirbazda ise sayfa ile bu an arasında kullanıcı bileşeni kurmuş olabilir.
-            if (OperatingSystem.IsWindows() &&
-                PrerequisiteService.GetMissing(manifest.Prerequisites ?? []) is { Count: > 0 } missing)
-            {
-                PrerequisiteService.InstallMissing(
-                    missing,
-                    targetPath,
-                    progress,
-                    cancellationToken);
-            }
 
             // --- 2c) Özel yapılandırma JSON'ı yaz (örn. API_ID / API_HASH DPAPI) -
             if (OperatingSystem.IsWindows() &&
@@ -130,6 +139,19 @@ public sealed class InstallService
             if (OperatingSystem.IsWindows() && uninstallerPath is not null)
                 UninstallShortcut.Create(context, record, uninstallerPath, targetPath);
 
+            // --- 4c) Otomatik güncelleme: "denetle" kısayolu ve oturum açılışı ----
+            // Güncelleyici Uninstall.exe'nin kendisidir (--update).
+            if (OperatingSystem.IsWindows() && uninstallerPath is not null && record.Update is { } update)
+            {
+                if (update.CreateCheckShortcut)
+                    UninstallShortcut.CreateUpdateShortcut(context, record, uninstallerPath, targetPath);
+
+                if (update.CheckAtLogon)
+                    record.UpdateCheckRegistryValueName = RegistryService.WriteAutoStartEntry(
+                        manifest.Product.Name + " Update", uninstallerPath,
+                        $"{Uninstall.UpdateRunner.UpdateSwitch} {Uninstall.UpdateRunner.BackgroundSwitch}");
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
 
             // --- 5) Registry (Program Ekle/Kaldır) -------------------------------
@@ -169,6 +191,12 @@ public sealed class InstallService
             // Kaldırma komutları envantere kopyalanır: kaldırıcı manifest'i görmez.
             // Kurulum sonrası komutlardan ÖNCE yazılır; böylece bir komut yarıda
             // kalsa bile envanter tutarlı olur ve geri alma onları çalıştırabilir.
+            // Yükseltme: Başlat Menüsü klasörünü önceki sürüm oluşturduysa bu sürüm onu
+            // "var" bulur ve kaydetmez; kaldırırken boş klasör kalmasın diye devral.
+            if (context.Existing?.Record is { StartMenuFolder: { } previousFolder } &&
+                record.StartMenuFolder is null && Directory.Exists(previousFolder))
+                record.StartMenuFolder = previousFolder;
+
             record.UninstallCommands = [.. manifest.Install.PreUninstallCommands ?? []];
             WriteRecord(record, targetPath);
 
@@ -179,12 +207,69 @@ public sealed class InstallService
                 CommandRunner.RunAll(postCommands, manifest, targetPath, cancellationToken: cancellationToken);
             }
 
+            // --- 8) Yükseltme: eski sürümün artık kullanılmayan izlerini temizle -
+            if (OperatingSystem.IsWindows() && context.Existing?.Record is { } previous)
+                ExistingInstallService.RemoveLeftovers(previous, record);
+
             return record;
         }
         catch
         {
             // Hata veya iptal: yapılan her şeyi geri al.
             Rollback(record);
+            throw;
+        }
+        finally
+        {
+            // İndirilen tam paket artık gerekmez (Uninstall.exe web paketinin kendi motorundan üretilir).
+            if (downloadedPackage is not null)
+            {
+                context.RemotePackage?.Dispose();
+                context.RemotePackage = null;
+                FileDownloader.TryDelete(downloadedPackage);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Web kurulum paketi: manifest'teki adresten tam Setup.exe'yi indirir, SHA-256
+    /// ile doğrular, açar ve aynı ürünün aynı sürümü olduğunu denetler.
+    /// </summary>
+    /// <returns>İndirilen dosyanın yolu (iş bitince silinir).</returns>
+    private static string DownloadFullPackage(
+        WizardContext context, IProgress<PayloadProgress>? progress, CancellationToken cancellationToken)
+    {
+        var info = context.Manifest.Payload;
+        var s = context.S;
+        var folder = Path.Combine(Path.GetTempPath(), "SetupBuilder-web", Guid.NewGuid().ToString("N"));
+
+        var path = FileDownloader.Download(info.RemotePackageUrl, folder, s.DownloadingPackageName, "Setup.exe",
+            info.RemotePackageSha256,
+            (done, total, text) => progress?.Report(new(PayloadPhase.DownloadingPackage, text, done,
+                total > 0 ? total : info.RemotePackageBytes)),
+            cancellationToken);
+
+        try
+        {
+            progress?.Report(new(PayloadPhase.DownloadingPackage, s.DownloadingPackageName, 0, 0));
+            var package = PayloadPackage.Open(path, verifyIntegrity: true);
+
+            var expected = context.Manifest.Product;
+            var actual = package.Manifest.Product;
+            if (actual.ProductCode != expected.ProductCode ||
+                Core.Manifest.ProductVersion.Compare(actual.Version, expected.Version) != 0 ||
+                package.Manifest.Payload.IsWebInstaller)
+            {
+                package.Dispose();
+                throw new InvalidOperationException(s.WebPackageMismatch);
+            }
+
+            context.RemotePackage = package;
+            return path;
+        }
+        catch
+        {
+            FileDownloader.TryDelete(path);
             throw;
         }
     }
@@ -249,6 +334,9 @@ public sealed class InstallService
 
         if (OperatingSystem.IsWindows() && record.AutoStartRegistryValueName is not null)
             RegistryService.RemoveAutoStartEntry(record.AutoStartRegistryValueName);
+
+        if (OperatingSystem.IsWindows() && record.UpdateCheckRegistryValueName is not null)
+            RegistryService.RemoveAutoStartEntry(record.UpdateCheckRegistryValueName);
 
         foreach (var shortcut in record.Shortcuts)
             TryDeleteFile(shortcut);
