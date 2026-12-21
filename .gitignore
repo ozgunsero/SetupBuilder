@@ -9,3 +9,5 @@ Claude outputs/
 _to_delete/
 _p.zip
 *.yedek
+dosyalar/
+*.build.log

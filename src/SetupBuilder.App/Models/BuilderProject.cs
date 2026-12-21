@@ -53,7 +53,7 @@ public sealed class BuilderProject
     /// <summary>Uygulama ikonu (.ico) — geliştirici makinesindeki yol.</summary>
     public string? IconSourcePath { get; set; }
 
-    /// <summary>Kaldırma kısayolunun ikonu (.ico) — geliştirici makinesindeki yol.</summary>
+    /// <summary>Kaldırma kısayolunun simgesi (.ico). Boşsa hazır simge kullanılır.</summary>
     public string? UninstallIconSourcePath { get; set; }
 
     /// <summary>Üretilecek Setup.exe'nin kendi simgesi (.ico/.png). Boşsa şablonun simgesi kalır.</summary>

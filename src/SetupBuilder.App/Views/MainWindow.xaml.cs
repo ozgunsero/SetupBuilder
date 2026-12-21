@@ -15,6 +15,18 @@ public partial class MainWindow : Window
 
         // Basit bir kompozisyon kökü. Projenin ölçeği büyürse
         // Microsoft.Extensions.DependencyInjection'a geçirilebilir.
-        DataContext = new MainViewModel(new DialogService());
+        var viewModel = new MainViewModel(new DialogService());
+        DataContext = viewModel;
+
+        // "SetupBuilder.exe proje.sbproj" ile açıldıysa projeyi hemen yükle.
+        var args = Environment.GetCommandLineArgs();
+        if (args.Length > 1 &&
+            args[1].EndsWith(".sbproj", StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(args[1]))
+            viewModel.OpenProjectFile(Path.GetFullPath(args[1]));
     }
+
+    /// <summary>Hakkında penceresi yalnızca görünüm işidir; ViewModel'e taşınmaz.</summary>
+    private void OnAboutClick(object sender, RoutedEventArgs e)
+        => new AboutWindow { Owner = this }.ShowDialog();
 }

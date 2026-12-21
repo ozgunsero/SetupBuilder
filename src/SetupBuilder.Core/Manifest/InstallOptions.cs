@@ -31,7 +31,8 @@ public sealed class InstallOptions
     public bool CreateUninstaller { get; set; } = true;
 
     /// <summary>
-    /// Başlat Menüsüne, kaldırma ikonuyla bir "Kaldır" kısayolu eklensin mi?
+    /// Başlat Menüsüne "<i>Ürün</i> Kaldır" kısayolu konsun mu?
+    /// <see cref="CreateUninstaller"/> kapalıysa dikkate alınmaz.
     /// </summary>
     public bool CreateUninstallShortcut { get; set; } = true;
 
@@ -48,6 +49,47 @@ public sealed class InstallOptions
     /// <summary>Var olan bir kurulumun üzerine yazmaya izin verilsin mi?</summary>
     public bool AllowOverwriteExisting { get; set; } = true;
 
+    /// <summary>
+    /// Sihirbazda "Taşınabilir (portable)" kurulum seçeneği sunulsun mu?
+    /// </summary>
+    /// <remarks>
+    /// Taşınabilir modda dosyalar yalnızca seçilen klasöre çıkarılır: yönetici izni
+    /// istenmez; kısayol, kayıt defteri girdisi, Uninstall.exe ve envanter oluşturulmaz.
+    /// Kaldırmak için klasörü silmek yeterlidir.
+    /// </remarks>
+    public bool AllowPortableMode { get; set; }
+
+    /// <summary>
+    /// Kurulum (ve kaldırma) başlamadan önce, kurulum dizininden çalışan
+    /// uygulama süreçleri algılanıp kapatılsın mı?
+    /// </summary>
+    /// <remarks>
+    /// Çalışan bir exe/dll kilitli olduğu için üzerine yazılamaz; yükseltmeler bu
+    /// yüzden yarıda kalır. Açıksa sihirbaz, "Kur" düğmesine basıldığında kullanıcıya
+    /// çalışan süreçleri listeler ve onayıyla önce düzgünce kapatmayı
+    /// (WM_CLOSE), olmazsa sonlandırmayı dener.
+    /// </remarks>
+    public bool CloseRunningApplications { get; set; } = true;
+
+    /// <summary>
+    /// Kurulum dizini dışında çalışabilecek ek süreç adları (ör. "AcmeTray.exe").
+    /// Ad ile eşleştirilir; uzantı yazılmasa da olur. Boş bırakılabilir.
+    /// </summary>
+    public List<string> AdditionalProcessesToClose { get; set; } = [];
+
+    /// <summary>
+    /// Dosyalar, kısayollar ve kayıt yazıldıktan sonra sırayla çalıştırılan komutlar.
+    /// Taşınabilir modda çalıştırılmaz.
+    /// </summary>
+    public List<InstallCommand> PostInstallCommands { get; set; } = [];
+
+    /// <summary>
+    /// Kaldırma başlamadan (dosyalar silinmeden) önce sırayla çalıştırılan komutlar.
+    /// Kurulum sırasında envantere kopyalanır; kaldırıcı oradan okur.
+    /// Kurulum sonrası komutlardan biri başarısız olup kurulum geri alınırken de çalıştırılır.
+    /// </summary>
+    public List<InstallCommand> PreUninstallCommands { get; set; } = [];
+
     /// <summary>Ek görevler sayfasında "Windows ile başlat" seçeneği sunulsun mu?</summary>
     public bool OfferAutoStart { get; set; }
 
@@ -60,7 +102,13 @@ public sealed class InstallOptions
     /// <summary>HKCU Run altındaki kayıt adı (boşsa Product.Name kullanılır).</summary>
     public string? AutoStartRegistryValueName { get; set; }
 
-    /// <summary>Kaldırma öncesi çalışan uygulama varsa gönderilecek kapatma argümanları (ör. "--unmount-and-exit").</summary>
+    /// <summary>
+    /// Kaldırma öncesi çalışan uygulamaya gönderilecek kapatma argümanları (ör. "--unmount-and-exit").
+    /// </summary>
+    /// <remarks>
+    /// Eski kapatma kancası; yeni projelerde <see cref="PreUninstallCommands"/> ve
+    /// <see cref="CloseRunningApplications"/> tercih edilir. Uyumluluk için korunur.
+    /// </remarks>
     public string? PreUninstallArguments { get; set; }
 
     /// <summary>Kaldırma öncesi kapanması beklenecek süreç adı (.exe olmadan, ör. "TelegramDrive.Desktop").</summary>

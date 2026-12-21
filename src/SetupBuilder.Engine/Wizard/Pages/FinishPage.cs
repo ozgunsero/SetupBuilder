@@ -52,7 +52,9 @@ public sealed class FinishPage : WizardPage
         switch (Context.Outcome)
         {
             case InstallOutcome.Succeeded:
-                _body.Text = string.Format(Context.S.FinishBodyFormat, Context.Manifest.Product.Name);
+                _body.Text = Context.PortableMode
+                    ? string.Format(Context.S.PortableFinishBodyFormat, Context.Manifest.Product.Name, Context.InstallPath)
+                    : string.Format(Context.S.FinishBodyFormat, Context.Manifest.Product.Name);
                 _run.Text = string.Format(Context.S.RunAfterInstallFormat, Context.Manifest.Product.Name);
                 _run.Checked = Context.RunAfterInstall;
                 _run.Visible = Context.Manifest.Install.OfferRunAfterInstall
@@ -86,8 +88,10 @@ public sealed class FinishPage : WizardPage
     {
         try
         {
-            // Kurulum motoru yönetici (elevated) çalışıyorsa, kurulan uygulamayı explorer.exe üzerinden
-            // standart kullanıcı oturumunda başlat ki WinFsp yerel sürücü harfleri "Bu Bilgisayar"da görünsün.
+            // Kurulum yönetici olarak çalışıyorsa uygulamayı explorer.exe üzerinden
+            // standart kullanıcı oturumunda başlat: aksi hâlde uygulama da yönetici
+            // olarak açılır (ör. sanal sürücüler "Bu Bilgisayar"da görünmez,
+            // sürükle-bırak çalışmaz).
             if (Services.Elevation.IsElevated())
             {
                 Process.Start(new ProcessStartInfo

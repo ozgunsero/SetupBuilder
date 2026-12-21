@@ -96,6 +96,9 @@ public sealed class CustomConfigPage : WizardPage
         Controls.Add(container);
     }
 
+    /// <summary>Taşınabilir modda yapılandırma dosyası yazılmaz.</summary>
+    public override bool IsApplicable => !Context.PortableMode;
+
     public override string Title => _options.PageTitle;
     public override string Subtitle => _options.PageSubtitle;
 

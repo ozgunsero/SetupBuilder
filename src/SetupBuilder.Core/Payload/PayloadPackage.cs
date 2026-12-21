@@ -54,7 +54,6 @@ public sealed class PayloadPackage : IDisposable
     {
         var path = Environment.ProcessPath
                    ?? throw new PayloadException("Çalışan sürecin dosya yolu belirlenemedi.");
-
         return Open(path, verifyIntegrity);
     }
 
@@ -68,7 +67,6 @@ public sealed class PayloadPackage : IDisposable
 
         FileStream? host = null;
         string? tempPath = null;
-
         try
         {
             host = new FileStream(hostExePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -107,7 +105,6 @@ public sealed class PayloadPackage : IDisposable
                 // Brotli akışı konumlanamaz; ZipArchive ise konumlanabilir akış ister.
                 // Bu yüzden geçici dosyaya açıyoruz. (Deflate yolunda bu maliyet yoktur.)
                 tempPath = Path.Combine(Path.GetTempPath(), $"sbx_{Guid.NewGuid():N}.zip");
-
                 using (var window = new SubStream(host, footer.PayloadOffset, footer.PayloadLength))
                 using (var brotli = new BrotliStream(window, CompressionMode.Decompress))
                 using (var temp = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -141,13 +138,23 @@ public sealed class PayloadPackage : IDisposable
         catch (PayloadException)
         {
             host?.Dispose();
+            TryDeleteTemp(tempPath);
             throw;
         }
         catch (Exception ex)
         {
             host?.Dispose();
+            TryDeleteTemp(tempPath);
             throw new PayloadException("Kurulum paketi açılamadı: " + ex.Message, ex);
         }
+    }
+
+    /// <summary>Açılamayan paketin Brotli geçici dosyasını %TEMP%'te bırakmaz.</summary>
+    private static void TryDeleteTemp(string? path)
+    {
+        if (path is null) return;
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch { /* DeleteOnClose akışı hâlâ açıksa kapanınca silinir */ }
     }
 
     /// <summary>"assets/" altındaki bir dosyayı okumak için akış açar. Yoksa null döner.</summary>
@@ -155,7 +162,6 @@ public sealed class PayloadPackage : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (string.IsNullOrWhiteSpace(assetName)) return null;
-
         return _archive.GetEntry(ManifestConstants.AssetsPrefix + assetName)?.Open();
     }
 
@@ -205,7 +211,7 @@ public sealed class PayloadPackage : IDisposable
             progress?.Report(new(PayloadPhase.Extracting, relative, done, total));
 
             using (var src = entry.Open())
-            using (var dst = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var dst = OpenForOverwrite(destination, createdFiles))
                 src.CopyTo(dst);
 
             // Orijinal zaman damgasını koru (yedekleme/karşılaştırma araçları için yararlı).
@@ -225,6 +231,30 @@ public sealed class PayloadPackage : IDisposable
             .ToList();
 
         return new ExtractionResult(createdFiles, orderedDirs, done);
+    }
+
+    /// <summary>Yeniden adlandırılarak kenara alınan kilitli dosyaların ek soneki.</summary>
+    public const string MovedAsideMarker = ".sbold-";
+
+    /// <summary>
+    /// Hedef dosyayı yazmak için açar. Dosya kullanımdaysa (ör. Explorer'ın yüklediği
+    /// bir kabuk eklentisi DLL'i) üzerine yazılamaz, ama yeniden adlandırılabilir:
+    /// eski dosya <c>ad.sbold-&lt;zaman&gt;</c> olarak kenara alınır ve yenisi yazılır.
+    /// Kenara alınan dosya envantere eklenir; kaldırıcı onu da siler.
+    /// </summary>
+    private static FileStream OpenForOverwrite(string destination, List<string> createdFiles)
+    {
+        try
+        {
+            return new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
+        }
+        catch (IOException) when (File.Exists(destination))
+        {
+            var aside = destination + MovedAsideMarker + DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            File.Move(destination, aside);   // başarısız olursa özgün hata yerine bu yükselir
+            createdFiles.Add(aside);
+            return new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
+        }
     }
 
     public void Dispose()

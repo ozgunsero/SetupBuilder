@@ -154,7 +154,8 @@ public sealed partial class ThemeViewModel : ObservableObject
             break;
         }
 
-        return EmbeddedBundleExtractor.GetThemesDirectory();
+        // Tek EXE taşınabilir sürüm: exe'ye gömülü temalar.
+        return Services.EmbeddedBundleExtractor.GetThemesDirectory();
     }
 
     /// <summary>Hazır arka planın tam yolunu verir; yoksa boş metin.</summary>

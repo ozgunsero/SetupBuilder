@@ -4,9 +4,9 @@
 
 | Proje | Tür | TFM | Rolü |
 |---|---|---|---|
-| `SetupBuilder.Core` | Sınıf kütüphanesi | `net8.0` | Manifest şeması, payload biçimi, doğrulama. UI'dan bağımsız. |
-| `SetupBuilder.App` | WPF (MVVM) | `net8.0-windows` | Geliştirici arayüzü; `Setup.exe` üretir. |
-| `SetupBuilder.Engine` | WinForms | `net8.0-windows` | Son kullanıcı sihirbazı; self-contained + single-file yayınlanır. |
+| `SetupBuilder.Core` | Sınıf kütüphanesi | `net10.0` | Manifest şeması, payload biçimi, doğrulama. UI'dan bağımsız. |
+| `SetupBuilder.App` | WPF (MVVM) | `net10.0-windows` | Geliştirici arayüzü; `Setup.exe` üretir. |
+| `SetupBuilder.Engine` | WinForms | `net10.0-windows` | Son kullanıcı sihirbazı; self-contained + single-file yayınlanır. |
 
 Bağımlılık yönü tek yönlüdür: `App → Core ← Engine`.
 Core hiçbir UI kütüphanesine referans vermez; böylece Engine'in trim edilmiş

@@ -56,6 +56,30 @@ public sealed class Strings
     public string LicenseAccept => T("Lisans anlaşmasının şartlarını &kabul ediyorum", "I &accept the terms of the license agreement");
     public string LicenseMustAccept => T("Devam etmek için lisans anlaşmasını kabul etmelisiniz.", "You must accept the license agreement to continue.");
 
+    // --- Kurulum türü ---
+    public string ModeTitle => T("Kurulum Türü", "Installation Type");
+    public string ModeSubtitle => T("Uygulamanın nasıl kurulacağını seçin.", "Choose how the application will be installed.");
+    public string ModeNormal => T("&Normal kurulum (önerilen)", "&Standard installation (recommended)");
+    public string ModeNormalHint => T(
+        "Uygulama bilgisayara kurulur. Kısayollar, Ayarlar > Uygulamalar kaydı ve kaldırıcı oluşturulur. Yönetici izni gerekebilir.",
+        "The application is installed on this computer with shortcuts, an entry in Settings > Apps and an uninstaller. Administrator rights may be required.");
+    public string ModePortable => T("&Taşınabilir (portable)", "&Portable");
+    public string ModePortableHint => T(
+        "Kurulum yapılmaz: dosyalar çıkarılır ve uygulama hemen başlatılır. Yönetici izni, kısayol, kayıt defteri girdisi ve kaldırıcı yoktur.",
+        "Nothing is installed: the files are extracted and the application starts right away. No administrator rights, shortcuts, registry entries or uninstaller.");
+    public string ModePortableTemp => T(
+        "Geçici klasöre çıkar ve çalıştır (kurmadan &dene)",
+        "Extract to a &temporary folder and run (try without installing)");
+    public string ModePortableFolder => T("Şu &klasöre çıkar ve çalıştır (ör. USB bellek):", "Extract to this &folder and run (e.g. a USB drive):");
+    public string ExtractAndRun => T("&Çıkar ve Çalıştır", "E&xtract and Run");
+    public string PortableExtractingTitle => T("Çıkarılıyor", "Extracting");
+    public string PortableExtractingSubtitle => T(
+        "Dosyalar çıkarılıyor; uygulama birazdan başlatılacak.",
+        "Extracting files; the application will start shortly.");
+    public string PortableLaunchFailedFormat => T(
+        "Dosyalar şu klasöre çıkarıldı:\r\n{0}\r\n\r\nAncak uygulama başlatılamadı: {1}",
+        "The files were extracted to:\r\n{0}\r\n\r\nHowever, the application could not be started: {1}");
+
     // --- Dizin ---
     public string DestinationTitle => T("Kurulum Konumu", "Destination Folder");
     public string DestinationSubtitle => T("Uygulamanın kurulacağı klasörü seçin.", "Choose the folder where the application will be installed.");
@@ -70,6 +94,9 @@ public sealed class Strings
     public string FolderNotEmptyFormat => T(
         "\"{0}\" klasörü boş değil.\r\n\r\nMevcut dosyaların üzerine yazılabilir. Devam etmek istiyor musunuz?",
         "The folder \"{0}\" is not empty.\r\n\r\nExisting files may be overwritten. Do you want to continue?");
+    public string PortableNoWriteAccess => T(
+        "Seçilen klasöre yazma izniniz yok. Taşınabilir kurulum için yazılabilir bir klasör seçin (ör. Belgeler veya bir USB bellek).",
+        "You do not have permission to write to the selected folder. Choose a writable folder for the portable installation (e.g. Documents or a USB drive).");
     public string OverwriteNotAllowed => T("Bu pakette mevcut kurulumun üzerine yazmaya izin verilmiyor.", "This package does not allow overwriting an existing installation.");
 
     // --- Kısayollar ---
@@ -77,12 +104,9 @@ public sealed class Strings
     public string ShortcutsSubtitle => T("Kurulum sırasında yapılacak ek işlemleri seçin.", "Select the additional tasks to perform during installation.");
     public string DesktopShortcut => T("&Masaüstü kısayolu oluştur", "Create a &desktop shortcut");
     public string StartMenuShortcut => T("&Başlat Menüsü kısayolu oluştur", "Create a &Start Menu shortcut");
-
-    // --- Kaldırma kısayolu ---
-    public string UninstallShortcutNameFormat => T("{0} Kaldır", "Uninstall {0}");
-    public string UninstallShortcutDescriptionFormat =>
-        T("{0} uygulamasını bilgisayarınızdan kaldırır",
-          "Removes {0} from your computer");
+    public string AutoStart => T("&Windows ile başlat", "Start with &Windows");
+    public string UninstallShortcutFormat => T("{0} Kaldır", "Uninstall {0}");
+    public string UninstallShortcutDescriptionFormat => T("{0} uygulamasını bilgisayardan kaldırır", "Removes {0} from this computer");
 
     // --- İlerleme ---
     public string ProgressTitle => T("Kuruluyor", "Installing");
@@ -92,11 +116,32 @@ public sealed class Strings
     public string CancelConfirm => T("Kurulumu iptal etmek istediğinize emin misiniz?", "Are you sure you want to cancel the installation?");
     public string RollingBack => T("Değişiklikler geri alınıyor...", "Rolling back changes...");
 
+    // --- Çalışan uygulamalar ---
+    public string AppsRunningTitle => T("Çalışan Uygulamalar", "Applications Running");
+    public string AppsRunningFormat => T(
+        "Aşağıdaki uygulamalar kurulum klasöründen çalışıyor ve kurulumun tamamlanabilmesi için kapatılmaları gerekiyor:\r\n\r\n{0}\r\n\r\n" +
+        "Evet: Uygulamaları şimdi otomatik kapat (kaydedilmemiş veriler kaybolabilir).\r\n" +
+        "Hayır: Kendim kapattım, yeniden denetle.\r\n" +
+        "İptal: Kurulumu başlatma.",
+        "The following applications are running from the installation folder and must be closed before setup can continue:\r\n\r\n{0}\r\n\r\n" +
+        "Yes: Close the applications automatically now (unsaved data may be lost).\r\n" +
+        "No: I have closed them myself, check again.\r\n" +
+        "Cancel: Do not start the installation.");
+    public string AppsCloseFailedFormat => T(
+        "Şu uygulamalar kapatılamadı:\r\n\r\n{0}\r\n\r\nLütfen elle kapatıp yeniden deneyin.",
+        "The following applications could not be closed:\r\n\r\n{0}\r\n\r\nPlease close them manually and try again.");
+    public string UninstallAppsRunningFormat => T(
+        "Aşağıdaki uygulamalar çalışıyor ve kaldırmadan önce kapatılacak:\r\n\r\n{0}\r\n\r\nKaydedilmemiş veriler kaybolabilir. Devam edilsin mi?",
+        "The following applications are running and will be closed before uninstalling:\r\n\r\n{0}\r\n\r\nUnsaved data may be lost. Continue?");
+
     // --- Bitiş ---
     public string FinishTitle => T("Kurulum Tamamlandı", "Installation Complete");
     public string FinishBodyFormat => T(
         "{0} bilgisayarınıza başarıyla kuruldu.\r\n\r\nSihirbazdan çıkmak için Son'a tıklayın.",
         "{0} has been successfully installed on your computer.\r\n\r\nClick Finish to exit the wizard.");
+    public string PortableFinishBodyFormat => T(
+        "{0} taşınabilir olarak şu klasöre çıkarıldı:\r\n{1}\r\n\r\nKlasörü istediğiniz yere taşıyabilirsiniz. Kaldırmak için klasörü silmeniz yeterlidir.",
+        "{0} has been extracted as a portable application to:\r\n{1}\r\n\r\nYou can move the folder anywhere. To remove it, simply delete the folder.");
     public string RunAfterInstallFormat => T("{0} uygulamasını &şimdi çalıştır", "&Launch {0} now");
     public string FailedTitle => T("Kurulum Başarısız", "Installation Failed");
     public string FailedBody => T(

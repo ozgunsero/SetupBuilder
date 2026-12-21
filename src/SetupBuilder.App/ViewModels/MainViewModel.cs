@@ -26,8 +26,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         Theme = new ThemeViewModel(dialogs);
 
-        // Builder ile birlikte gelen hazır kaldırma ikonunu varsayılan yap.
-        UninstallIconSourcePath = VarsayilanKaldirmaIkonu() ?? string.Empty;
+        // Builder ile birlikte gelen hazır kaldırma simgesini varsayılan yap.
+        UninstallIconSourcePath = UninstallIconLocator.Locate() ?? string.Empty;
 
         EngineTemplatePath = EngineLocator.Locate() ?? string.Empty;
         AppendLog(string.IsNullOrEmpty(EngineTemplatePath)
@@ -98,6 +98,39 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _offerRunAfterInstall = true;
     [ObservableProperty] private bool _allowOverwriteExisting = true;
 
+    /// <summary>Ek görevlerde "Windows ile başlat" seçeneği sunulsun mu?</summary>
+    [ObservableProperty] private bool _offerAutoStart;
+    [ObservableProperty] private bool _autoStartDefaultChecked;
+    /// <summary>Windows ile başlatılırken verilecek argümanlar (ör. --minimized).</summary>
+    [ObservableProperty] private string _autoStartArguments = string.Empty;
+
+    // Arayüzde karşılığı olmayan manifest bölümleri: proje dosyasından okunup
+    // kaydederken olduğu gibi geri yazılır (elle düzenlenmiş .sbproj kaybolmasın).
+    private InstallOptions _korunanKurulum = new();
+    private CustomConfigPageOptions? _korunanCustomConfig;
+    private List<PrerequisiteItem> _korunanOnKosullar = [];
+    [ObservableProperty] private bool _closeRunningApplications = true;
+    [ObservableProperty] private string _additionalProcessesToClose = string.Empty;
+
+    // ===================================================================
+    // Komutlar (kurulum sonrası / kaldırma öncesi)
+    // ===================================================================
+
+    /// <summary>Kurulumdan sonra çalışacak komutlar; satır başına bir komut.</summary>
+    [ObservableProperty] private string _postInstallCommands = string.Empty;
+
+    /// <summary>Kurulum sonrası komut başarısız olursa kurulum yine de tamamlansın mı?</summary>
+    [ObservableProperty] private bool _postInstallIgnoreFailure;
+
+    /// <summary>Kaldırmadan önce çalışacak komutlar; satır başına bir komut.</summary>
+    [ObservableProperty] private string _preUninstallCommands = string.Empty;
+
+    /// <summary>Kaldırma öncesi komut başarısız olursa kaldırma yine de sürsün mü?</summary>
+    [ObservableProperty] private bool _preUninstallIgnoreFailure = true;
+
+    /// <summary>Sihirbazda "Taşınabilir (portable)" kurulum seçeneği sunulsun mu?</summary>
+    [ObservableProperty] private bool _allowPortableMode;
+
     // ===================================================================
     // Kısayollar
     // ===================================================================
@@ -106,8 +139,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _offerStartMenuShortcut = true;
     [ObservableProperty] private bool _startMenuShortcutDefaultChecked = true;
     [ObservableProperty] private string _startMenuFolderName = string.Empty;
-    [ObservableProperty] private bool _createUninstallShortcut = true;
-    [ObservableProperty] private string _uninstallIconSourcePath = string.Empty;
     [ObservableProperty] private string _shortcutDisplayName = string.Empty;
 
     // ===================================================================
@@ -124,6 +155,26 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _accentColor = "#0078D4";
     [ObservableProperty] private string _language = "tr";
     [ObservableProperty] private string _iconSourcePath = string.Empty;
+
+    /// <summary>
+    /// Başlat Menüsündeki "Kaldır" kısayolunun simgesi.
+    /// </summary>
+    /// <remarks>
+    /// Bu simge Uninstall.exe'nin kendi simgesi DEĞİLDİR. Uninstall.exe, Setup.exe'nin
+    /// ilk baytlarının dilimi olduğu için simgesi ona bağlıdır; ayrı bir simge vermek
+    /// pakete ikinci bir motor şablonu gömmeyi gerektirirdi. Kısayol simgesi ise
+    /// hedeften bağımsızdır ve kullanıcının gördüğü yer de zaten kısayoldur.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UninstallIconPreview))]
+    private string _uninstallIconSourcePath = string.Empty;
+
+    /// <summary>Başlat Menüsüne "Kaldır" kısayolu konsun mu?</summary>
+    [ObservableProperty] private bool _createUninstallShortcut = true;
+
+    /// <summary>Seçili kaldırma simgesinin önizlemesi.</summary>
+    public System.Windows.Media.ImageSource? UninstallIconPreview =>
+        IconPreviewLoader.Load(UninstallIconSourcePath);
     [ObservableProperty] private string _bannerSourcePath = string.Empty;
 
     // ===================================================================
@@ -222,41 +273,34 @@ public sealed partial class MainViewModel : ObservableObject
         if (path is not null) IconSourcePath = path;
     }
 
+    /// <summary>
+    /// Kaldırma simgesinin arşivdeki dosya adı. Simge seçilmemişse, dosya yoksa
+    /// veya kısayol istenmiyorsa null döner — bu durumda ne paketlenir ne de
+    /// manifest'e yazılır.
+    /// </summary>
+    private string? KaldirmaIkonAdi()
+    {
+        if (!CreateUninstallShortcut) return null;
+        if (string.IsNullOrWhiteSpace(UninstallIconSourcePath)) return null;
+        if (!File.Exists(UninstallIconSourcePath)) return null;
+
+        return Path.GetFileName(UninstallIconSourcePath);
+    }
+
     [RelayCommand]
     private void BrowseUninstallIcon()
     {
-        var path = _dialogs.PickFile("Kaldırma kısayolunun ikonunu seçin", "Simge (*.ico)|*.ico");
+        var path = _dialogs.PickFile("Kaldırma simgesini seçin", "Simge (*.ico)|*.ico");
         if (path is not null) UninstallIconSourcePath = path;
     }
 
     [RelayCommand]
     private void ResetUninstallIcon()
-        => UninstallIconSourcePath = VarsayilanKaldirmaIkonu() ?? string.Empty;
-
-    /// <summary>
-    /// Builder ile birlikte gelen hazır kaldırma ikonunu bulur.
-    /// </summary>
-    /// <remarks>
-    /// Tema arka planlarıyla aynı mantık: önce yayınlanmış exe'nin yanına,
-    /// sonra solution kökündeki assets klasörüne bakılır. Bulunamazsa boş döner;
-    /// kısayol yine oluşur, sadece Uninstall.exe'nin kendi ikonunu kullanır.
-    /// </remarks>
-    private static string? VarsayilanKaldirmaIkonu()
     {
-        var yan = Path.Combine(AppContext.BaseDirectory, "uninstall.ico");
-        if (File.Exists(yan)) return yan;
-
-        var dizin = new DirectoryInfo(AppContext.BaseDirectory);
-        for (var derinlik = 0; derinlik < 8 && dizin is not null; derinlik++, dizin = dizin.Parent)
-        {
-            if (!File.Exists(Path.Combine(dizin.FullName, "SetupBuilder.sln"))) continue;
-
-            var aday = Path.Combine(dizin.FullName, "assets", "uninstall.ico");
-            if (File.Exists(aday)) return aday;
-            break;
-        }
-
-        return EmbeddedBundleExtractor.GetUninstallIconPath();
+        UninstallIconSourcePath = UninstallIconLocator.Locate() ?? string.Empty;
+        AppendLog(string.IsNullOrEmpty(UninstallIconSourcePath)
+            ? "Hazır kaldırma simgesi bulunamadı."
+            : "Hazır kaldırma simgesine dönüldü.");
     }
 
     [RelayCommand]
@@ -432,6 +476,15 @@ public sealed partial class MainViewModel : ObservableObject
         var path = _dialogs.PickFile("Proje aç", ProjectStore.FileFilter);
         if (path is null) return;
 
+        OpenProjectFile(path);
+    }
+
+    /// <summary>
+    /// Verilen .sbproj dosyasını yükler. Komut satırından (ör. dosyaya çift
+    /// tıklama: <c>SetupBuilder.exe proje.sbproj</c>) da çağrılır.
+    /// </summary>
+    public void OpenProjectFile(string path)
+    {
         try
         {
             ApplyProject(ProjectStore.Load(path));
@@ -495,6 +548,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(IconSourcePath) && File.Exists(IconSourcePath))
             assets.Add(new PayloadAsset(Path.GetFileName(IconSourcePath), IconSourcePath));
 
+        if (KaldirmaIkonAdi() is { } kaldirmaIkonu)
+            assets.Add(new PayloadAsset(kaldirmaIkonu, UninstallIconSourcePath));
+
         if (LicenseEnabled && !string.IsNullOrWhiteSpace(LicenseSourcePath) && File.Exists(LicenseSourcePath))
             assets.Add(new PayloadAsset(Path.GetFileName(LicenseSourcePath), LicenseSourcePath));
 
@@ -503,11 +559,6 @@ public sealed partial class MainViewModel : ObservableObject
 
         // Tema görselleri: üst şerit, içerik arka planı, filigran.
         assets.AddRange(Theme.GetAssets());
-
-        // Kaldırma kısayolunun ikonu.
-        var kaldirmaIkonu = KaldirmaIkonAdi();
-        if (kaldirmaIkonu is not null && File.Exists(UninstallIconSourcePath))
-            assets.Add(new PayloadAsset(kaldirmaIkonu, UninstallIconSourcePath));
 
         // Ekran görüntüleri: manifest ile AYNI ad üretimini kullanmak zorunda,
         // yoksa Engine görseli bulamaz.
@@ -633,8 +684,26 @@ public sealed partial class MainViewModel : ObservableObject
                 CreateUninstaller = CreateUninstaller,
                 CreateUninstallShortcut = CreateUninstallShortcut,
                 OfferRunAfterInstall = OfferRunAfterInstall,
-                AllowOverwriteExisting = AllowOverwriteExisting
+                AllowOverwriteExisting = AllowOverwriteExisting,
+                AllowPortableMode = AllowPortableMode,
+                CloseRunningApplications = CloseRunningApplications,
+                AdditionalProcessesToClose = (AdditionalProcessesToClose ?? string.Empty)
+                    .Split([';', ',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToList(),
+                PostInstallCommands = ParseCommands(PostInstallCommands, PostInstallIgnoreFailure),
+                PreUninstallCommands = ParseCommands(PreUninstallCommands, PreUninstallIgnoreFailure),
+                OfferAutoStart = OfferAutoStart,
+                AutoStartDefaultChecked = AutoStartDefaultChecked,
+                AutoStartArguments = NullIfBlank(AutoStartArguments),
+                // Arayüzü olmayan eski kapatma kancası: projeden okunduğu gibi korunur.
+                PreUninstallArguments = _korunanKurulum.PreUninstallArguments,
+                PreUninstallProcessName = _korunanKurulum.PreUninstallProcessName,
+                PreUninstallTimeoutSeconds = _korunanKurulum.PreUninstallTimeoutSeconds,
+                AutoStartRegistryValueName = _korunanKurulum.AutoStartRegistryValueName
             },
+            // Arayüzde düzenlenmeyen bölümler: projeden okunduğu gibi korunur.
+            CustomConfig = _korunanCustomConfig,
+            Prerequisites = [.. _korunanOnKosullar],
             Shortcuts = new ShortcutOptions
             {
                 OfferDesktopShortcut = OfferDesktopShortcut,
@@ -681,10 +750,9 @@ public sealed partial class MainViewModel : ObservableObject
         Manifest = BuildManifest(),
         SourceDirectory = SourceDirectory,
         EngineTemplatePath = EngineTemplatePath,
-
-        // Simge yolu proje dosyasinda saklanir; secim yoksa null yazilir.
-        SetupIconSourcePath = string.IsNullOrWhiteSpace(SetupIconSourcePath) ? null : SetupIconSourcePath,
         OutputSetupPath = OutputSetupPath,
+        // Simge yolu proje dosyasinda saklanir; secim yoksa null yazilir.
+        SetupIconSourcePath = NullIfBlank(SetupIconSourcePath),
         IconSourcePath = NullIfBlank(IconSourcePath),
         UninstallIconSourcePath = NullIfBlank(UninstallIconSourcePath),
         LicenseSourcePath = NullIfBlank(LicenseSourcePath),
@@ -722,6 +790,19 @@ public sealed partial class MainViewModel : ObservableObject
         CreateUninstallShortcut = m.Install.CreateUninstallShortcut;
         OfferRunAfterInstall = m.Install.OfferRunAfterInstall;
         AllowOverwriteExisting = m.Install.AllowOverwriteExisting;
+        AllowPortableMode = m.Install.AllowPortableMode;
+        CloseRunningApplications = m.Install.CloseRunningApplications;
+        AdditionalProcessesToClose = string.Join("; ", m.Install.AdditionalProcessesToClose ?? []);
+        PostInstallCommands = FormatCommands(m.Install.PostInstallCommands);
+        PostInstallIgnoreFailure = m.Install.PostInstallCommands is { Count: > 0 } post && post.All(c => c.IgnoreFailure);
+        PreUninstallCommands = FormatCommands(m.Install.PreUninstallCommands);
+        PreUninstallIgnoreFailure = m.Install.PreUninstallCommands is not { Count: > 0 } pre || pre.All(c => c.IgnoreFailure);
+        OfferAutoStart = m.Install.OfferAutoStart;
+        AutoStartDefaultChecked = m.Install.AutoStartDefaultChecked;
+        AutoStartArguments = m.Install.AutoStartArguments ?? string.Empty;
+        _korunanKurulum = m.Install;
+        _korunanCustomConfig = m.CustomConfig;
+        _korunanOnKosullar = [.. m.Prerequisites ?? []];
 
         OfferDesktopShortcut = m.Shortcuts.OfferDesktopShortcut;
         DesktopShortcutDefaultChecked = m.Shortcuts.DesktopShortcutDefaultChecked;
@@ -739,8 +820,6 @@ public sealed partial class MainViewModel : ObservableObject
         Theme.Apply(m.Ui.Theme, project.ThemeImages);
         Language = m.Ui.Language;
         IconSourcePath = project.IconSourcePath ?? string.Empty;
-        UninstallIconSourcePath = project.UninstallIconSourcePath
-                                  ?? VarsayilanKaldirmaIkonu() ?? string.Empty;
         BannerSourcePath = project.BannerSourcePath ?? string.Empty;
 
         ScreenshotsTitle = m.Ui.ScreenshotsTitle ?? string.Empty;
@@ -756,6 +835,10 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedScreenshot = Screenshots.FirstOrDefault();
 
         SetupIconSourcePath = project.SetupIconSourcePath ?? string.Empty;
+
+        // Proje dosyasinda yoksa hazir simgeye dus.
+        UninstallIconSourcePath = project.UninstallIconSourcePath
+                                  ?? UninstallIconLocator.Locate() ?? string.Empty;
 
         EngineTemplatePath = string.IsNullOrWhiteSpace(project.EngineTemplatePath)
             ? EngineLocator.Locate() ?? string.Empty
@@ -773,20 +856,52 @@ public sealed partial class MainViewModel : ObservableObject
             .Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
 
+    /// <summary>
+    /// Satır başına bir komut: <c>"dosya" bağımsız değişkenler</c> ya da <c>dosya bağımsız değişkenler</c>.
+    /// Boş satırlar ve # ile başlayan satırlar yok sayılır.
+    /// </summary>
+    public static List<InstallCommand> ParseCommands(string? text, bool ignoreFailure)
+    {
+        var list = new List<InstallCommand>();
+        foreach (var raw in (text ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+
+            string file, args;
+            if (line.StartsWith('"'))
+            {
+                var end = line.IndexOf('"', 1);
+                if (end < 0) { file = line.Trim('"'); args = string.Empty; }
+                else { file = line[1..end]; args = line[(end + 1)..].Trim(); }
+            }
+            else
+            {
+                var space = line.IndexOf(' ');
+                file = space < 0 ? line : line[..space];
+                args = space < 0 ? string.Empty : line[(space + 1)..].Trim();
+            }
+
+            list.Add(new InstallCommand
+            {
+                FileName = file,
+                Arguments = args.Length == 0 ? null : args,
+                IgnoreFailure = ignoreFailure
+            });
+        }
+        return list;
+    }
+
+    /// <summary><see cref="ParseCommands"/>'ın tersi.</summary>
+    public static string FormatCommands(IEnumerable<InstallCommand>? commands)
+        => string.Join(Environment.NewLine, (commands ?? []).Select(c =>
+        {
+            var file = c.FileName.Contains(' ') ? $"\"{c.FileName}\"" : c.FileName;
+            return string.IsNullOrWhiteSpace(c.Arguments) ? file : $"{file} {c.Arguments}";
+        }));
+
     private void AppendLog(string message)
         => LogLines.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
-
-    /// <summary>
-    /// Kaldırma ikonunun arşiv içi adı. Ürün ikonuyla çakışmasın diye
-    /// "uninstall_" ön eki alır.
-    /// </summary>
-    private string? KaldirmaIkonAdi()
-    {
-        if (!CreateUninstallShortcut) return null;
-        if (string.IsNullOrWhiteSpace(UninstallIconSourcePath)) return null;
-
-        return "uninstall_" + PathTokens.SanitizeFolderName(Path.GetFileName(UninstallIconSourcePath));
-    }
 
     private static string? NullIfBlank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

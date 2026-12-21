@@ -42,7 +42,9 @@ public sealed class WizardHost : Form
 
         BuildShell(productIcon);
         BuildPages();
-        Navigate(0);
+
+        // Yükseltilmiş kopyaya devredildiyse kullanıcı karşılamayı zaten gördü.
+        Navigate(context.SkipWelcome ? NextApplicable(0, +1) : 0);
     }
 
     private Strings S => Strings.Current;
@@ -127,6 +129,10 @@ public sealed class WizardHost : Form
 
         _pages.Add(new Pages.WelcomePage(_context));
 
+        // Taşınabilir mod destekleniyorsa kullanıcı kurulum türünü seçer.
+        if (manifest.Install.AllowPortableMode && !_context.ModeLocked)
+            _pages.Add(new Pages.InstallModePage(_context));
+
         // Ekran görüntüsü yoksa bu adım hiç oluşturulmaz -
         // boş bir tanıtım sayfası kullanıcıyı yormasın.
         if (manifest.Ui.Screenshots.Count > 0)
@@ -136,13 +142,13 @@ public sealed class WizardHost : Form
         if (manifest.License is not null)
             _pages.Add(new Pages.LicensePage(_context));
 
+        _pages.Add(new Pages.DestinationPage(_context));
+
         if (OperatingSystem.IsWindows() && manifest.Prerequisites.Count > 0)
             _pages.Add(new Pages.PrerequisitesPage(_context));
 
         if (manifest.CustomConfig is not null)
             _pages.Add(new Pages.CustomConfigPage(_context));
-
-        _pages.Add(new Pages.DestinationPage(_context));
 
         // Hiçbir kısayol/otomatik başlatma seçeneği sunulmuyorsa bu adımı atla.
         if (manifest.Shortcuts.OfferDesktopShortcut || manifest.Shortcuts.OfferStartMenuShortcut || manifest.Install.OfferAutoStart)
@@ -195,13 +201,105 @@ public sealed class WizardHost : Form
         }
 
         if (!page.CanGoNext || !page.TryLeaveForward()) return;
-        Navigate(_index + 1);
+
+        var target = NextApplicable(_index, +1);
+
+        // Kurulum başlamadan, hedef klasörden çalışan uygulamaları kapat:
+        // kilitli dosyaların üzerine yazılamaz ve kurulum geri alınır.
+        if (target >= 0 && _pages[target] is Pages.ProgressPage && !EnsureApplicationsClosed())
+            return;
+
+        Navigate(target);
     }
+
+    /// <summary>
+    /// Kurulum dizininden çalışan süreçleri bulur; kullanıcıya sorup kapatır.
+    /// false dönerse kurulum başlatılmamalıdır.
+    /// </summary>
+    private bool EnsureApplicationsClosed()
+    {
+        var install = _context.Manifest.Install;
+        if (!install.CloseRunningApplications) return true;
+
+        while (true)
+        {
+            var running = Services.RunningAppService.Find(_context.InstallPath, install.AdditionalProcessesToClose);
+            if (running.Count == 0) return true;
+
+            var answer = MessageBox.Show(this,
+                string.Format(S.AppsRunningFormat, FormatApps(running)),
+                S.AppsRunningTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button1);
+
+            if (answer == DialogResult.Cancel) return false;
+            if (answer == DialogResult.No) continue;   // kullanıcı elle kapattı; yeniden denetle
+
+            IReadOnlyList<Services.RunningApp> failed;
+            var oldCursor = Cursor.Current;
+            UseWaitCursor = true;
+            Enabled = false;
+            try
+            {
+                failed = Services.RunningAppService.Close(running);
+            }
+            finally
+            {
+                Enabled = true;
+                UseWaitCursor = false;
+                Cursor.Current = oldCursor;
+                Activate();
+            }
+
+            if (failed.Count == 0) continue;   // döngü bir kez daha denetler (yeni süreç açıldıysa)
+
+            MessageBox.Show(this,
+                string.Format(S.AppsCloseFailedFormat, FormatApps(failed)),
+                S.AppsRunningTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+    }
+
+    internal static string FormatApps(IReadOnlyList<Services.RunningApp> apps)
+        => string.Join(Environment.NewLine, apps.Take(10).Select(a => "• " + a.Name)) +
+           (apps.Count > 10 ? Environment.NewLine + $"… (+{apps.Count - 10})" : string.Empty);
 
     /// <summary>Bir önceki sayfaya döner.</summary>
     public void GoBack()
     {
-        if (_index > 0 && CurrentPage.CanGoBack) Navigate(_index - 1);
+        if (_index > 0 && CurrentPage.CanGoBack) Navigate(NextApplicable(_index, -1));
+    }
+
+    /// <summary>
+    /// Verilen yönde, geçerli seçimlerde gösterilmesi gereken ilk sayfanın indeksi.
+    /// Hiçbiri yoksa -1 (Navigate bunu yok sayar).
+    /// </summary>
+    private int NextApplicable(int from, int step)
+    {
+        for (var i = from + step; i >= 0 && i < _pages.Count; i += step)
+            if (_pages[i].IsApplicable) return i;
+        return -1;
+    }
+
+    /// <summary>
+    /// İşlem başarıyla bitti ve bitiş sayfasına gerek yok (taşınabilir "çıkar ve
+    /// çalıştır"): onay sormadan kapan.
+    /// </summary>
+    public void CloseAfterSuccess()
+    {
+        _closeApproved = true;
+        DialogResult = DialogResult.OK;
+        Close();
+    }
+
+    /// <summary>
+    /// Kurulum yönetici yetkisiyle başlatılan kopyaya devredildi: onay sormadan kapan.
+    /// </summary>
+    public void CloseForHandoff()
+    {
+        _context.Outcome = InstallOutcome.HandedOff;
+        _closeApproved = true;
+        DialogResult = DialogResult.OK;
+        Close();
     }
 
     /// <summary>Düğme metinlerini ve etkinlik durumlarını geçerli sayfaya göre günceller.</summary>
@@ -210,11 +308,16 @@ public sealed class WizardHost : Form
         if (_index < 0) return;
         var page = CurrentPage;
 
-        _backButton.Enabled = _index > 0 && page.CanGoBack;
+        _backButton.Enabled = NextApplicable(_index, -1) >= 0 && page.CanGoBack;
         _backButton.Visible = !page.IsFinalPage;
 
         _nextButton.Enabled = page.CanGoNext;
-        _nextButton.Text = page.NextTextOverride ?? (page.IsFinalPage ? S.Finish : S.Next);
+        // Kurulumu başlatacak adımda düğme "Kur" olur; hangi sayfa olduğu
+        // seçimlere bağlıdır (ör. taşınabilir modda kısayol adımı atlanır).
+        var next = NextApplicable(_index, +1);
+        var startsInstall = next >= 0 && _pages[next] is Pages.ProgressPage;
+        _nextButton.Text = page.NextTextOverride
+                           ?? (page.IsFinalPage ? S.Finish : startsInstall ? S.Install : S.Next);
 
         _cancelButton.Enabled = page.CanCancel;
         _cancelButton.Visible = !page.IsFinalPage;

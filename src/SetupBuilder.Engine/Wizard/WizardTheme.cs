@@ -169,6 +169,17 @@ public sealed class WizardTheme : IDisposable
         Height = 30
     };
 
+    /// <summary>Temaya uygun seçenek düğmesi.</summary>
+    public RadioButton CreateRadioButton(string text) => new()
+    {
+        Text = text,
+        Font = BodyFont,
+        ForeColor = BodyText,
+        BackColor = Color.Transparent,
+        AutoSize = false,
+        Height = 30
+    };
+
     // ===================================================================
     // Görsel çizim yardımcıları
     // ===================================================================

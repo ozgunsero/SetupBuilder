@@ -20,7 +20,6 @@ internal sealed class SubStream : Stream
     public SubStream(Stream inner, long origin, long length, bool leaveOpen = true)
     {
         ArgumentNullException.ThrowIfNull(inner);
-
         if (!inner.CanRead || !inner.CanSeek)
             throw new ArgumentException("Alttaki akış okunabilir ve konumlanabilir olmalıdır.", nameof(inner));
         if (origin < 0 || length < 0 || origin + length > inner.Length)
@@ -73,7 +72,6 @@ internal sealed class SubStream : Stream
             SeekOrigin.End => _length + offset,
             _ => throw new ArgumentOutOfRangeException(nameof(origin))
         };
-
         if (_position < 0) throw new IOException("Akış başlangıcının öncesine konumlanılamaz.");
         return _position;
     }

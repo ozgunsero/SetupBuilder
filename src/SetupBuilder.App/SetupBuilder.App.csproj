@@ -23,16 +23,26 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- WPF SDK'sinin implicit usings seti System.IO icermez. -->
+    <!-- WPF SDK'sinin implicit usings seti System.IO icermez -->
     <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Filigran logosu. Resource olarak derlenir; XAML ona
+    <!-- Filigran logosu. Resource olarak derlenir; XAML ondan
          "/Assets/logo.png" yoluyla erisir. -->
     <Resource Include="Assets\logo.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Hakkında penceresindeki lisans metinleri. Tek kaynak depo kökündeki
+         dosyalardır; exe'ye gömülür ki dağıtımda kaybolmasın. -->
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" Link="Legal\LICENSE" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" Link="Legal\THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
+  <!-- Tek EXE taşınabilir sürüm (build\release-packages.ps1, -p:BundlePortableAssets=true):
+       motor şablonu, kaldırma simgesi ve temalar exe'ye gömülür;
+       EmbeddedBundleExtractor ilk kullanımda bunları yerel önbelleğe çıkarır. -->
   <ItemGroup Condition="'$(BundlePortableAssets)' == 'true'">
     <EmbeddedResource Include="..\..\artifacts\engine\win-x64\InstallerEngine.exe"
                       LogicalName="SetupBuilder.Bundle.InstallerEngine.exe" />
@@ -43,3 +53,4 @@
   </ItemGroup>
 
 </Project>
+

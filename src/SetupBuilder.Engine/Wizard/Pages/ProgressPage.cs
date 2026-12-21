@@ -33,8 +33,8 @@ public sealed class ProgressPage : WizardPage
         Controls.Add(_status);
     }
 
-    public override string Title => Context.S.ProgressTitle;
-    public override string Subtitle => Context.S.ProgressSubtitle;
+    public override string Title => Context.PortableMode ? Context.S.PortableExtractingTitle : Context.S.ProgressTitle;
+    public override string Subtitle => Context.PortableMode ? Context.S.PortableExtractingSubtitle : Context.S.ProgressSubtitle;
 
     // Kurulum sürerken hiçbir yere gidilemez; yalnızca İptal etkindir.
     public override bool CanGoBack => false;
@@ -82,7 +82,51 @@ public sealed class ProgressPage : WizardPage
             RefreshNavigation();
         }
 
+        // Taşınabilir "çıkar ve çalıştır": başarılıysa uygulamayı başlat ve
+        // sihirbazı kapat. Başlatılamazsa nedeni bitiş sayfasında gösterilir.
+        if (Context.PortableMode && Context.Outcome == InstallOutcome.Succeeded)
+        {
+            if (TryLaunchApplication(out var error))
+            {
+                Host!.CloseAfterSuccess();
+                return;
+            }
+
+            Context.Outcome = InstallOutcome.Failed;
+            Context.Failure = new InvalidOperationException(
+                string.Format(Context.S.PortableLaunchFailedFormat, Context.InstallPath, error));
+        }
+
         Host!.GoNext();
+    }
+
+    /// <summary>Çıkarılan ana uygulamayı başlatır.</summary>
+    private bool TryLaunchApplication(out string? error)
+    {
+        error = null;
+        var exe = Context.MainExecutablePath;
+
+        if (!File.Exists(exe))
+        {
+            error = exe;
+            return false;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = exe,
+                WorkingDirectory = Path.GetDirectoryName(exe) ?? Context.InstallPath,
+                UseShellExecute = true
+            })?.Dispose();
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     private void OnProgress(PayloadProgress p)

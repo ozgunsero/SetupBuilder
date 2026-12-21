@@ -37,6 +37,9 @@ public sealed class PrerequisitesPage : WizardPage
         Controls.Add(intro);
     }
 
+    /// <summary>Taşınabilir modda sisteme bileşen kurulmaz.</summary>
+    public override bool IsApplicable => !Context.PortableMode;
+
     public override string Title => "Sistem Gereksinimleri";
     public override string Subtitle => "Gerekli bileşenlerin kurulum durumu";
 

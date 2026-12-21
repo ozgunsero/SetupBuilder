@@ -56,9 +56,9 @@ public static class IconRasterizer
     {
         var source = PickFrame(frames, width);
 
-        // Hedef ölçüde yeniden çiziyoruz. RenderTargetBitmap yerine doğrudan
-        // ölçekli çizim, HighQuality (Fant) filtresini kullanmamızı sağlıyor;
-        // 256 -> 16 gibi sert küçültmelerde fark belirgin.
+        // Hedef ölçüde yeniden çiziyoruz. Ölçekli çizim, HighQuality (Fant)
+        // filtresini kullanmamızı sağlıyor; 256 -> 16 gibi sert küçültmelerde
+        // fark belirgin.
         var visual = new DrawingVisual();
 
         using (var dc = visual.RenderOpen())

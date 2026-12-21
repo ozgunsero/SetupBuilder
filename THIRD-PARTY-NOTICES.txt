@@ -1,0 +1,131 @@
+Setup Builder - Ucuncu Taraf Yazilim Bildirimleri
+Third-Party Software Notices
+=================================================
+
+Setup Builder, Apache License 2.0 ile lisanslanmistir (bkz. LICENSE).
+Uygulama asagidaki ucuncu taraf bilesenleri kullanir ve/veya kendi
+dagitiminda barindirir. Her bilesen KENDI lisansina tabidir; Apache 2.0
+lisansi bu bilesenlerin lisans kosullarini degistirmez.
+
+Setup Builder is licensed under the Apache License 2.0 (see LICENSE).
+It uses and/or redistributes the third-party components listed below.
+Each component is governed by its OWN license; the Apache 2.0 license
+does not modify the license terms of these components.
+
+
+-------------------------------------------------
+Bilesen ozeti / Component summary
+-------------------------------------------------
+
+ #  Bilesen                         Surum   Lisans  Nerede kullanilir
+ -  ------------------------------  ------  ------  ---------------------------
+ 1  CommunityToolkit.Mvvm           8.4.0   MIT     Builder (MVVM altyapisi)
+ 2  .NET Runtime ve temel           10.0    MIT     Builder ve kurulum motoru
+    kutuphaneler                                    (self-contained dagitim)
+ 3  Windows Presentation            10.0    MIT     Builder arayuzu
+    Foundation (WPF)
+ 4  Windows Forms                   10.0    MIT     Kurulum motoru (Setup.exe,
+                                                    Uninstall.exe) arayuzu
+
+
+1. CommunityToolkit.Mvvm
+-------------------------------------------------
+Proje   : https://github.com/CommunityToolkit/dotnet
+Paket   : https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.0
+Lisans  : MIT
+Kullanim: Builder uygulamasinda [ObservableProperty] ve [RelayCommand]
+          kaynak ureteclerini ve ObservableObject temel sinifini saglar.
+
+Copyright (c) .NET Foundation and Contributors
+(MIT lisans metni asagidadir.)
+
+
+2. .NET Runtime ve temel sinif kutuphaneleri
+-------------------------------------------------
+Proje   : https://github.com/dotnet/runtime
+Lisans  : MIT
+Kullanim: Builder ve kurulum motoru "self-contained" yayinlandigi icin
+          .NET calisma zamani (CoreCLR) ve temel kutuphaneler exe
+          dosyalarinin icinde dagitilir. Paket sikistirma (ZIP/Deflate,
+          Brotli), SHA-256 dogrulamasi ve JSON islemleri bu kutuphaneler
+          ile yapilir.
+
+Copyright (c) .NET Foundation and Contributors
+(MIT lisans metni asagidadir.)
+
+.NET Runtime, kendi icinde baska ucuncu taraf bilesenler de barindirir
+(ornegin Google Brotli sikistirma kutuphanesi - MIT, zlib-ng - zlib
+lisansi). Bu bilesenlerin tam listesi ve lisans metinleri icin:
+https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
+
+
+3. Windows Presentation Foundation (WPF)
+-------------------------------------------------
+Proje   : https://github.com/dotnet/wpf
+Lisans  : MIT
+Kullanim: Builder uygulamasinin arayuzu.
+
+Copyright (c) .NET Foundation and Contributors
+(MIT lisans metni asagidadir.)
+
+Builder dagitim klasorundeki su yerel (native) dosyalar .NET Windows
+Desktop Runtime'in parcasi olarak Microsoft tarafindan saglanir ve
+.NET dagitim kosullari altinda yeniden dagitilir:
+
+    D3DCompiler_47_cor3.dll
+    PenImc_cor3.dll
+    PresentationNative_cor3.dll
+    vcruntime140_cor3.dll
+    wpfgfx_cor3.dll
+
+Ayrintilar: https://github.com/dotnet/windowsdesktop
+            https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT
+
+
+4. Windows Forms
+-------------------------------------------------
+Proje   : https://github.com/dotnet/winforms
+Lisans  : MIT
+Kullanim: Kurulum motorunun (Setup.exe ve Uninstall.exe) sihirbaz arayuzu.
+
+Copyright (c) .NET Foundation and Contributors
+(MIT lisans metni asagidadir.)
+
+
+-------------------------------------------------
+MIT License (bilesen 1-4 icin gecerli metin)
+-------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-------------------------------------------------
+Uretilen Setup.exe dosyalari hakkinda not
+-------------------------------------------------
+
+Setup Builder ile uretilen her Setup.exe, Setup Builder'in kurulum
+motorunu (Apache 2.0) ve yukaridaki .NET Runtime / Windows Forms
+bilesenlerini (MIT) icerir. Bu bilesenler icin ayrica lisans ucreti
+gerekmez. Paketlediginiz uygulamanin kendi lisansi sizin sorumlulugunuzdadir.

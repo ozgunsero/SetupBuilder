@@ -11,13 +11,17 @@ namespace SetupBuilder.Core.Payload;
 /// Kaynak klasörü + manifest'i tek bir arşive paketler ve bu arşivi
 /// InstallerEngine.exe şablonunun sonuna ekleyerek nihai Setup.exe'yi üretir.
 /// </summary>
-/// <remarks>Yalnızca Builder App tarafından kullanılır; Engine bu sınıfa ihtiyaç duymaz.</remarks>
+/// <remarks>
+/// Yalnızca Builder App tarafından kullanılır; Engine bu sınıfa ihtiyaç duymaz.
+/// </remarks>
 public static class PayloadWriter
 {
     /// <summary>ZIP'in kabul ettiği en erken tarih. Daha eski damgalar bu değere kırpılır.</summary>
     private static readonly DateTime ZipMinDate = new(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>Paketi üretir.</summary>
+    /// <summary>
+    /// Paketi üretir.
+    /// </summary>
     /// <exception cref="PayloadException">Girdi doğrulaması veya G/Ç hatası.</exception>
     public static PayloadBuildResult Build(
         PayloadBuildRequest request,
@@ -33,6 +37,11 @@ public static class PayloadWriter
             throw new PayloadException($"Kaynak klasör bulunamadı: {request.SourceDirectory}");
         if (!File.Exists(request.EngineTemplatePath))
             throw new PayloadException($"InstallerEngine.exe şablonu bulunamadı: {request.EngineTemplatePath}");
+
+        // Çıktı şablonun kendisi olursa FileMode.Create şablonu okunmadan önce sıfırlar.
+        var outputFull = Path.GetFullPath(request.OutputSetupPath);
+        if (string.Equals(outputFull, Path.GetFullPath(request.EngineTemplatePath), StringComparison.OrdinalIgnoreCase))
+            throw new PayloadException("Çıktı dosyası, InstallerEngine.exe şablonuyla aynı olamaz.");
 
         var manifestIssues = ManifestValidator.Validate(request.Manifest);
         if (manifestIssues.Count > 0)
@@ -53,6 +62,9 @@ public static class PayloadWriter
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            // Çıktı kaynak klasörün içindeyse önceki derlemenin Setup.exe'si pakete girmesin.
+            if (string.Equals(full, outputFull, StringComparison.OrdinalIgnoreCase)) continue;
+
             var relative = Path.GetRelativePath(sourceRoot, full);
             if (excludes.Any(rx => rx.IsMatch(relative))) continue;
 
@@ -67,7 +79,6 @@ public static class PayloadWriter
         // Ana çalıştırılabilir dosya gerçekten pakette mi?
         var mainRelative = request.Manifest.Install.MainExecutable
             .Replace('/', Path.DirectorySeparatorChar);
-
         if (!files.Any(f => string.Equals(f.RelativePath, mainRelative, StringComparison.OrdinalIgnoreCase)))
             throw new PayloadException(
                 $"Ana çalıştırılabilir dosya kaynak klasörde bulunamadı: {request.Manifest.Install.MainExecutable}");
@@ -112,7 +123,6 @@ public static class PayloadWriter
             // 5) SHA-256 hesapla
             // -----------------------------------------------------------
             progress?.Report(new(PayloadPhase.Verifying, null, 0, 0));
-
             byte[] hash;
             using (var archiveStream = File.OpenRead(tempArchive))
                 hash = SHA256.HashData(archiveStream);
@@ -141,8 +151,6 @@ public static class PayloadWriter
                 // 6a-2) Pakete özel simge istendiyse, şablonun simge karelerini
                 //       YERİNDE değiştir. Dosya boyutu değişmediği için bir sonraki
                 //       adımda hesaplanacak payload ofseti bundan etkilenmez.
-                //       Bu yüzden yamanın payload'dan ÖNCE yapılması şart değil ama
-                //       akışı okunur tutmak için burada duruyor.
                 if (request.SetupIconRasterizer is { } rasterizer)
                     iconMessage = PatchIcon(output, rasterizer);
 
@@ -197,16 +205,13 @@ public static class PayloadWriter
     /// </summary>
     private static string? PatchIcon(FileStream output, IconResourcePatcher.Rasterizer rasterizer)
     {
-        // Yama okuma da gerektirir; akış yalnızca yazma için açıldıysa
-        // aynı dosyayı ikinci bir tanıtıcıyla açmak yerine konumu koruyup
-        // dosyayı yeniden açmak daha güvenli olurdu. Burada akış zaten
-        // FileAccess.ReadWrite ile açılıyor.
+        // Yama akışın konumunu oynatır; çağıran taraf tam olarak şablonun
+        // bittiği yerde kaldığını varsaydığı için konumu geri koyuyoruz.
         var kaydedilenKonum = output.Position;
 
         try
         {
-            var sonuc = IconResourcePatcher.Patch(output, rasterizer);
-            return sonuc.Message;
+            return IconResourcePatcher.Patch(output, rasterizer).Message;
         }
         catch (Exception ex) when (ex is PayloadException or IOException or NotSupportedException)
         {
@@ -240,12 +245,26 @@ public static class PayloadWriter
             writer.Write(ManifestSerializer.Serialize(manifest));
 
         // --- assets/ ---
+        // Aynı ad iki kez yazılırsa Engine yalnızca ilkini görür. Aynı dosya iki
+        // yerde kullanıldıysa (ör. üst şerit ve arka plan) bir kez yazmak yeterli;
+        // farklı dosyalar aynı adı taşıyorsa sessizce yanlış görsel gösterilmesin.
+        var writtenAssets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var asset in assets)
         {
             ct.ThrowIfCancellationRequested();
-
             if (!File.Exists(asset.SourcePath))
                 throw new PayloadException($"Ek dosya bulunamadı: {asset.SourcePath}");
+
+            var sourceFull = Path.GetFullPath(asset.SourcePath);
+            if (writtenAssets.TryGetValue(asset.AssetName, out var previous))
+            {
+                if (string.Equals(previous, sourceFull, StringComparison.OrdinalIgnoreCase)) continue;
+                throw new PayloadException(
+                    $"Aynı adı taşıyan iki farklı ek dosya var: \"{asset.AssetName}\"" + Environment.NewLine +
+                    $"  {previous}" + Environment.NewLine + $"  {sourceFull}" + Environment.NewLine +
+                    "Dosyalardan birini yeniden adlandırın.");
+            }
+            writtenAssets.Add(asset.AssetName, sourceFull);
 
             var entry = zip.CreateEntry(ManifestConstants.AssetsPrefix + asset.AssetName, CompressionLevel.SmallestSize);
             using var src = File.OpenRead(asset.SourcePath);
@@ -284,7 +303,6 @@ public static class PayloadWriter
 
         using var src = File.OpenRead(sourcePath);
         using var target = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-
         // SmallestSize = Brotli kalite 11. Belirgin şekilde yavaştır ama çıktı en küçüktür;
         // kurulum paketi bir kez üretilip binlerce kez indirileceği için doğru denge budur.
         using var brotli = new BrotliStream(target, CompressionLevel.SmallestSize, leaveOpen: true);
@@ -299,8 +317,8 @@ public static class PayloadWriter
     {
         var buffer = new byte[1024 * 256];
         long done = 0;
-        var lastReport = 0L;
         int read;
+        var lastReport = 0L;
 
         while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
         {
@@ -315,7 +333,6 @@ public static class PayloadWriter
                 lastReport = done;
             }
         }
-
         progress?.Report(new(phase, item, done, total));
     }
 
@@ -323,18 +340,14 @@ public static class PayloadWriter
     private static List<Regex> CompileExcludes(IReadOnlyList<string> patterns)
     {
         var list = new List<Regex>(patterns.Count);
-
         foreach (var pattern in patterns)
         {
             if (string.IsNullOrWhiteSpace(pattern)) continue;
-
             var escaped = Regex.Escape(pattern.Replace('/', '\\'))
                                .Replace("\\*", ".*")
                                .Replace("\\?", ".");
-
             list.Add(new Regex($"^{escaped}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
         }
-
         return list;
     }
 

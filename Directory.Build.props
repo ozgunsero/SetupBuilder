@@ -11,7 +11,8 @@
     <!-- Ürün kimliği (About/FileVersion bilgileri) -->
     <Company>Ozgun Sero</Company>
     <Product>Custom Installer &amp; Setup Builder</Product>
-    <Version>1.0.0</Version>
-    <Copyright>Copyright (c) 2026</Copyright>
+    <Version>1.1.0</Version>
+    <Copyright>Copyright (c) 2026 Ozgun Sero</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

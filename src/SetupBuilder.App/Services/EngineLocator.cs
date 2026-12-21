@@ -25,6 +25,7 @@ public static class EngineLocator
         foreach (var candidate in EnumerateCandidates())
             if (File.Exists(candidate)) return Path.GetFullPath(candidate);
 
+        // --- 3) Tek EXE taşınabilir sürüm: exe'ye gömülü şablon ---
         return EmbeddedBundleExtractor.GetEnginePath();
     }
 

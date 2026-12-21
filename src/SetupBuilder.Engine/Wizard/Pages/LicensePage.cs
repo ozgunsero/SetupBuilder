@@ -37,6 +37,11 @@ public sealed class LicensePage : WizardPage
         Controls.Add(_accept);
     }
 
+    /// <summary>
+    /// Taşınabilir "çıkar ve çalıştır" akışında yalnızca kabul zorunluysa gösterilir.
+    /// </summary>
+    public override bool IsApplicable => !Context.PortableMode || _requireAcceptance;
+
     public override string Title => Context.S.LicenseTitle;
     public override string Subtitle => Context.S.LicenseSubtitle;
 

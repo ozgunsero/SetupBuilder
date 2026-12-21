@@ -72,6 +72,14 @@ public abstract class WizardPage : UserControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public virtual string? NextTextOverride => null;
 
+    /// <summary>
+    /// Sayfa geçerli seçimlerde gösterilmeli mi? false ise gezinme bu sayfayı atlar
+    /// (ör. taşınabilir kurulumda kısayol adımı).
+    /// </summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public virtual bool IsApplicable => true;
+
     /// <summary>Bu sayfa sihirbazın son sayfası mı? (İleri -> pencereyi kapatır)</summary>
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

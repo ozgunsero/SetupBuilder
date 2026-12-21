@@ -8,13 +8,15 @@ namespace SetupBuilder.Engine.Services;
 /// Kurulumu yürüten sınıf. UI'dan tamamen bağımsızdır; yalnızca ilerleme bildirir.
 /// </summary>
 /// <remarks>
-/// İşlem sırası (Adım 4'te kısayol/registry/uninstaller adımları eklenecek):
+/// İşlem sırası:
 ///   1. Hedef dizini doğrula ve oluştur
 ///   2. Dosyaları çıkar
-///   3. [Adım 4] Uninstall.exe'yi yerleştir
-///   4. [Adım 4] Kısayolları oluştur
-///   5. [Adım 4] Registry kaydını yaz
+///   3. Uninstall.exe'yi yerleştir
+///   4. Kısayolları oluştur
+///   5. Registry kaydını yaz
 ///   6. Envanteri (install.log.json) diske yaz
+///
+/// Taşınabilir modda yalnızca 1. ve 2. adımlar yürütülür.
 ///
 /// Herhangi bir adım başarısız olursa <see cref="Rollback"/> ile o ana kadar
 /// yapılan tüm değişiklikler geri alınır — yarım kurulum bırakılmaz.
@@ -59,11 +61,19 @@ public sealed class InstallService
 
             cancellationToken.ThrowIfCancellationRequested();
 
+            // Taşınabilir kurulum: yalnızca dosyalar. Sistemde iz bırakılmaz,
+            // bu yüzden envanter de yazılmaz (kaldırmak = klasörü silmek).
+            if (context.PortableMode)
+                return record;
+
             // --- 2b) Eksik ön-gereksinimleri sessiz kur --------------------------
-            if (OperatingSystem.IsWindows() && context.MissingPrerequisites.Count > 0)
+            // Denetim burada yeniden yapılır: sessiz kurulumda sayfa hiç gösterilmez,
+            // sihirbazda ise sayfa ile bu an arasında kullanıcı bileşeni kurmuş olabilir.
+            if (OperatingSystem.IsWindows() &&
+                PrerequisiteService.GetMissing(manifest.Prerequisites ?? []) is { Count: > 0 } missing)
             {
                 PrerequisiteService.InstallMissing(
-                    context.MissingPrerequisites,
+                    missing,
                     targetPath,
                     progress,
                     cancellationToken);
@@ -113,14 +123,14 @@ public sealed class InstallService
                 record.StartMenuFolder = shortcuts.CreatedStartMenuFolder;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // --- 4b) "Kaldır" kısayolu -------------------------------------------
-            // Uninstall.exe'nin kendi ikonu Setup.exe ile aynıdır (bayt dilimi
-            // olduğu için). Ayırt edici ikon, hedeften bağımsız ikon taşıyabilen
+            // --- 4b) "Kaldır" kısayolu ------------------------------------------
+            // Uninstall.exe'nin kendi simgesi Setup.exe ile aynıdır (bayt dilimi
+            // olduğu için). Ayırt edici simge, hedefinden bağımsız simge taşıyabilen
             // bir .lnk kısayoluna uygulanır.
             if (OperatingSystem.IsWindows() && uninstallerPath is not null)
                 UninstallShortcut.Create(context, record, uninstallerPath, targetPath);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             // --- 5) Registry (Program Ekle/Kaldır) -------------------------------
             if (OperatingSystem.IsWindows() &&
@@ -135,7 +145,7 @@ public sealed class InstallService
                     manifest.Payload.UncompressedBytes);
             }
 
-            // --- 5b) Windows ile başlat & Kaldırma öncesi kanca ---------------
+            // --- 5b) Windows ile başlat & eski kapatma kancası --------------------
             if (OperatingSystem.IsWindows() && context.CreateAutoStart && !string.IsNullOrWhiteSpace(context.MainExecutablePath))
             {
                 var valueName = string.IsNullOrWhiteSpace(manifest.Install.AutoStartRegistryValueName)
@@ -156,7 +166,18 @@ public sealed class InstallService
             }
 
             // --- 6) Envanteri yaz ----------------------------------------------
+            // Kaldırma komutları envantere kopyalanır: kaldırıcı manifest'i görmez.
+            // Kurulum sonrası komutlardan ÖNCE yazılır; böylece bir komut yarıda
+            // kalsa bile envanter tutarlı olur ve geri alma onları çalıştırabilir.
+            record.UninstallCommands = [.. manifest.Install.PreUninstallCommands ?? []];
             WriteRecord(record, targetPath);
+
+            // --- 7) Kurulum sonrası komutlar -------------------------------------
+            if (manifest.Install.PostInstallCommands is { Count: > 0 } postCommands)
+            {
+                record.PostInstallCommandsStarted = true;
+                CommandRunner.RunAll(postCommands, manifest, targetPath, cancellationToken: cancellationToken);
+            }
 
             return record;
         }
@@ -213,6 +234,14 @@ public sealed class InstallService
     public static void Rollback(InstallationRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
+
+        // Kurulum sonrası komutlar çalışmaya başladıysa yaptıklarını kaldırma
+        // komutlarıyla geri al (ör. COM kaydı). Hatalar yok sayılır.
+        if (record.PostInstallCommandsStarted)
+        {
+            try { CommandRunner.RunAll(record.UninstallCommands, null, record.InstallPath, bestEffort: true); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        }
 
         // Registry kaydı en önce silinmeli: yarım kurulum panelde görünmesin.
         if (OperatingSystem.IsWindows() && record.UninstallRegistryKey is not null)

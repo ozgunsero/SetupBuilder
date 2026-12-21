@@ -17,8 +17,20 @@ public static class PathTokens
     public const string SystemDrive = "{SystemDrive}";         // C:
     public const string ProductName = "{ProductName}";         // Manifest'teki ürün adı
     public const string Publisher = "{Publisher}";             // Manifest'teki yayıncı adı
+    public const string InstallDir = "{InstallDir}";           // Gerçek kurulum dizini (yalnızca komutlarda)
 
-    /// <summary>Jeton içeren bir yolu hedef makinedeki gerçek mutlak yola çevirir.</summary>
+    /// <summary>
+    /// Bir komut metnindeki jetonları ve <c>{InstallDir}</c> jetonunu çözer.
+    /// </summary>
+    public static string ExpandCommandText(string? text, InstallManifest manifest, string installDirectory)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        return Expand(text.Replace(InstallDir, installDirectory, StringComparison.OrdinalIgnoreCase), manifest);
+    }
+
+    /// <summary>
+    /// Jeton içeren bir yolu hedef makinedeki gerçek mutlak yola çevirir.
+    /// </summary>
     /// <param name="path">Örn: "{ProgramFiles}\{Publisher}\{ProductName}".</param>
     /// <param name="manifest">Ürün adı/yayıncı jetonlarını doldurmak için manifest.</param>
     public static string Expand(string path, InstallManifest manifest)
@@ -48,12 +60,10 @@ public static class PathTokens
     public static string SanitizeFolderName(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return "App";
-
         var invalid = Path.GetInvalidFileNameChars();
         var sb = new StringBuilder(value.Length);
         foreach (var ch in value)
             sb.Append(Array.IndexOf(invalid, ch) >= 0 ? '_' : ch);
-
         return sb.ToString().Trim().TrimEnd('.');
     }
 }

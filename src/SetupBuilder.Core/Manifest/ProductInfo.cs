@@ -31,14 +31,8 @@ public sealed class ProductInfo
     public string? IconAssetName { get; set; }
 
     /// <summary>
-    /// Kaldırma kısayolunun ikonu; arşivde "assets/" altındaki dosya adı.
+    /// Kaldırma kısayolunun simgesi; arşivde "assets/" altındaki dosya adı.
+    /// Örn: "uninstall.ico". Boşsa kısayol, Uninstall.exe'nin simgesine düşer.
     /// </summary>
-    /// <remarks>
-    /// NEDEN AYRI BİR KISAYOL: Uninstall.exe, Setup.exe'nin bayt dilimidir ve
-    /// ikonunu ondan miras alır. Üretilmiş bir exe'nin PE kaynaklarını sonradan
-    /// değiştirmek .NET single-file paketinin ve payload'ın ofsetlerini bozar.
-    /// Bu yüzden ayırt edici kaldırma ikonu, hedeften bağımsız ikon taşıyabilen
-    /// bir .lnk kısayoluna uygulanır.
-    /// </remarks>
     public string? UninstallIconAssetName { get; set; }
 }

@@ -83,20 +83,12 @@ public static class RegistryService
         }
     }
 
-    /// <summary>
-    /// Doğru registry görünümünü açar.
-    /// </summary>
-    /// <remarks>
-    /// 64-bit Windows'ta 32-bit süreçler HKLM\Software'i otomatik olarak
-    /// <c>Wow6432Node</c>'a yönlendirir. Motorumuz win-x64 olarak yayınlandığı için
-    /// bu sorun oluşmaz; yine de görünümü AÇIKÇA belirtmek, ileride x86 hedefi
-    /// eklenirse kaydın yanlış yere düşmesini engeller.
-    /// </remarks>
-    /// <summary>HKCU\...\Run altına otomatik başlatma kaydı yazar.</summary>
+    private const string RunKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+
+    /// <summary>HKCU\...\Run altına otomatik başlatma kaydı yazar; yazılan değer adını döner.</summary>
     public static string WriteAutoStartEntry(string valueName, string exePath, string? arguments)
     {
-        const string runKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-        using var key = Registry.CurrentUser.CreateSubKey(runKeyPath, writable: true)
+        using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true)
             ?? throw new InvalidOperationException("Otomatik başlatma registry anahtarı açılamadı.");
 
         var command = string.IsNullOrWhiteSpace(arguments)
@@ -106,7 +98,7 @@ public static class RegistryService
         return valueName;
     }
 
-    /// <summary>HKCU\...\Run altındaki otomatik başlatma kaydını siler.</summary>
+    /// <summary>HKCU\...\Run altındaki otomatik başlatma kaydını siler. Yoksa sessizce geçer.</summary>
     public static void RemoveAutoStartEntry(string? valueName)
     {
         if (string.IsNullOrWhiteSpace(valueName))
@@ -114,8 +106,7 @@ public static class RegistryService
 
         try
         {
-            const string runKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-            using var key = Registry.CurrentUser.OpenSubKey(runKeyPath, writable: true);
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
             key?.DeleteValue(valueName, throwOnMissingValue: false);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
@@ -123,6 +114,15 @@ public static class RegistryService
         }
     }
 
+    /// <summary>
+    /// Doğru registry görünümünü açar.
+    /// </summary>
+    /// <remarks>
+    /// 64-bit Windows'ta 32-bit süreçler HKLM\Software'i otomatik olarak
+    /// <c>Wow6432Node</c>'a yönlendirir. Motorumuz win-x64 olarak yayınlandığı için
+    /// bu sorun oluşmaz; yine de görünümü AÇIKÇA belirtmek, ileride x86 hedefi
+    /// eklenirse kaydın yanlış yere düşmesini engeller.
+    /// </remarks>
     private static RegistryKey OpenBaseKey(bool perMachine, bool writable)
     {
         var hive = perMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;

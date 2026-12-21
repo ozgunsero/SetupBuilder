@@ -24,6 +24,8 @@ public sealed class DestinationPage : WizardPage
         _path.ReadOnly = !allowChange;
         _path.Font = Theme.BodyFont;
         _path.ForeColor = Theme.BodyText;
+        // Zemin de temadan gelmeli: koyu temada açık metin, varsayılan beyaz kutuda okunmaz.
+        _path.BackColor = Theme.WindowBackground;
         _path.BorderStyle = BorderStyle.FixedSingle;
         _path.TextChanged += (_, _) =>
         {
@@ -66,11 +68,22 @@ public sealed class DestinationPage : WizardPage
         Controls.Add(_required);
     }
 
+    /// <summary>
+    /// Taşınabilir modda klasör, kurulum türü sayfasında seçilir. Tür komut
+    /// satırıyla kilitlendiyse (o sayfa yoksa) klasör burada seçilir.
+    /// </summary>
+    public override bool IsApplicable => !Context.PortableMode || Context.ModeLocked;
+
     public override string Title => Context.S.DestinationTitle;
     public override string Subtitle => Context.S.DestinationSubtitle;
 
     public override void OnEnter()
     {
+        // Taşınabilir kurulumda klasör her zaman seçilebilir (USB bellek vb.).
+        var allowChange = Context.PortableMode || Context.Manifest.Install.AllowUserPathChange;
+        _path.ReadOnly = !allowChange;
+        _browse.Enabled = allowChange;
+
         _path.Text = Context.InstallPath;
         UpdateSpaceLabels();
     }
@@ -122,43 +135,86 @@ public sealed class DestinationPage : WizardPage
     /// <summary>İleri gitmeden önce yol geçerliliği ve disk alanı kontrolü.</summary>
     public override bool TryLeaveForward()
     {
-        var raw = _path.Text?.Trim() ?? string.Empty;
-
-        if (string.IsNullOrEmpty(raw)) return Fail(Context.S.InvalidPath);
-        if (!Path.IsPathFullyQualified(raw)) return Fail(Context.S.PathNotRooted);
-
-        string full;
-        try { full = Path.GetFullPath(raw); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        if (!ValidateTarget(this, Context, _path.Text, askIfNotEmpty: true, out var full))
         {
-            return Fail(Context.S.InvalidPath);
-        }
-
-        var free = DiskSpace.GetAvailableFreeSpace(full);
-        if (free is null) return Fail(Context.S.DriveNotFound);
-        if (free.Value < Context.Manifest.Install.RequiredDiskBytes) return Fail(Context.S.NotEnoughSpace);
-
-        if (Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any())
-        {
-            if (!Context.Manifest.Install.AllowOverwriteExisting)
-                return Fail(Context.S.OverwriteNotAllowed);
-
-            var answer = MessageBox.Show(this,
-                string.Format(Context.S.FolderNotEmptyFormat, full),
-                Context.S.Warning, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2);
-
-            if (answer != DialogResult.Yes) return false;
+            _path.Focus();
+            return false;
         }
 
         Context.InstallPath = full;
         return true;
     }
 
-    private bool Fail(string message)
+    /// <summary>
+    /// Hedef klasörü doğrular: tam yol, sürücü, disk alanı, dolu klasör onayı ve
+    /// (taşınabilir modda) yazma izni. Hata mesajını kendisi gösterir.
+    /// </summary>
+    /// <param name="askIfNotEmpty">
+    /// false ise dolu klasör için onay sorulmaz (ör. geçici klasöre yeniden çıkarma).
+    /// </param>
+    internal static bool ValidateTarget(IWin32Window owner, WizardContext context, string? rawPath,
+                                        bool askIfNotEmpty, out string full)
     {
-        MessageBox.Show(this, message, Context.S.Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        _path.Focus();
-        return false;
+        full = string.Empty;
+        var s = context.S;
+        var raw = rawPath?.Trim() ?? string.Empty;
+
+        bool Fail(string message)
+        {
+            MessageBox.Show(owner, message, s.Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(raw)) return Fail(s.InvalidPath);
+        if (!Path.IsPathFullyQualified(raw)) return Fail(s.PathNotRooted);
+
+        try { full = Path.GetFullPath(raw); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return Fail(s.InvalidPath);
+        }
+
+        var free = DiskSpace.GetAvailableFreeSpace(full);
+        if (free is null) return Fail(s.DriveNotFound);
+        if (free.Value < context.Manifest.Install.RequiredDiskBytes) return Fail(s.NotEnoughSpace);
+
+        if (askIfNotEmpty && Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any())
+        {
+            if (!context.Manifest.Install.AllowOverwriteExisting)
+                return Fail(s.OverwriteNotAllowed);
+
+            var answer = MessageBox.Show(owner,
+                string.Format(s.FolderNotEmptyFormat, full),
+                s.Warning, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+
+            if (answer != DialogResult.Yes) return false;
+        }
+
+        // Taşınabilir kurulum yönetici izni istemez; klasöre yazılamıyorsa bunu
+        // dosya kopyalanırken değil, şimdi söyle.
+        if (context.PortableMode && !CanWrite(full)) return Fail(s.PortableNoWriteAccess);
+
+        return true;
+    }
+
+    /// <summary>Klasöre (ya da var olan en yakın üst klasörüne) yazılabiliyor mu?</summary>
+    private static bool CanWrite(string path)
+    {
+        var probeDir = path;
+        while (!string.IsNullOrEmpty(probeDir) && !Directory.Exists(probeDir))
+            probeDir = Path.GetDirectoryName(probeDir);
+        if (string.IsNullOrEmpty(probeDir)) return false;
+
+        var probe = Path.Combine(probeDir, $".sbwrite_{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
     }
 }

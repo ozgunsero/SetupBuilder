@@ -8,8 +8,7 @@
 
     <!-- Builder bu adı arar; çıktı adı sabit kalmalı. -->
     <AssemblyName>InstallerEngine</AssemblyName>
-    <!-- Setup.exe ikonu. Sablona gomulur; uretilen her Setup.exe bunu
-         oldugu gibi tasir. Degistirmek icin: SETUP-IKON.bat -->
+    <!-- Setup.exe ikonu. SETUP-IKON.bat tarafindan yonetilir. -->
     <ApplicationIcon>setup.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 

@@ -98,6 +98,7 @@ var manifest = new InstallManifest
         CreateUninstallShortcut = true,
         OfferRunAfterInstall = true,
         AllowOverwriteExisting = true,
+        AllowPortableMode = true,
     },
     Shortcuts = new ShortcutOptions
     {

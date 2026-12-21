@@ -11,7 +11,10 @@ public enum InstallOutcome
     NotStarted,
     Succeeded,
     Failed,
-    Cancelled
+    Cancelled,
+
+    /// <summary>Kurulum yönetici yetkisiyle yeniden başlatılan kopyaya devredildi.</summary>
+    HandedOff
 }
 
 /// <summary>
@@ -27,11 +30,13 @@ public sealed class WizardContext : IDisposable
         // Tema, sayfalardan önce hazır olmalı: sayfalar kurucularında renk/font kullanıyor.
         Theme = new WizardTheme(package, Manifest.Ui.Theme);
 
-        InstallPath = PathTokens.Expand(Manifest.Install.DefaultInstallPath, Manifest);
+        NormalInstallPath = PathTokens.Expand(Manifest.Install.DefaultInstallPath, Manifest);
+        PortableInstallPath = DefaultPortablePath(Manifest);
+        InstallPath = NormalInstallPath;
         CreateDesktopShortcut = Manifest.Shortcuts is { OfferDesktopShortcut: true, DesktopShortcutDefaultChecked: true };
         CreateStartMenuShortcut = Manifest.Shortcuts is { OfferStartMenuShortcut: true, StartMenuShortcutDefaultChecked: true };
-        CreateAutoStart = Manifest.Install is { OfferAutoStart: true, AutoStartDefaultChecked: true };
         RunAfterInstall = Manifest.Install.OfferRunAfterInstall;
+        CreateAutoStart = Manifest.Install is { OfferAutoStart: true, AutoStartDefaultChecked: true };
     }
 
     /// <summary>Açık payload paketi (dosya çıkarma buradan yapılır).</summary>
@@ -49,6 +54,61 @@ public sealed class WizardContext : IDisposable
     /// <summary>Kullanıcının seçtiği kurulum dizini (mutlak yol).</summary>
     public string InstallPath { get; set; }
 
+    /// <summary>Normal kurulumun varsayılan dizini (jetonlar çözülmüş).</summary>
+    public string NormalInstallPath { get; }
+
+    /// <summary>Taşınabilir kurulumun varsayılan dizini: Setup.exe'nin yanında ürün adıyla bir klasör.</summary>
+    public string PortableInstallPath { get; }
+
+    /// <summary>
+    /// "Geçici klasöre çıkar ve çalıştır" hedefi: %TEMP%\&lt;Ürün&gt;. Sabit bir ad
+    /// kullanılır ki her çalıştırmada yeni bir kopya birikmesin.
+    /// </summary>
+    public string PortableTempPath =>
+        Path.Combine(Path.GetTempPath(), PathTokens.SanitizeFolderName(Manifest.Product.Name));
+
+    /// <summary>
+    /// Taşınabilir (portable) kurulum mu? Yalnızca dosyalar çıkarılır; kısayol,
+    /// kayıt defteri, kaldırıcı ve envanter oluşturulmaz.
+    /// </summary>
+    public bool PortableMode { get; private set; }
+
+    /// <summary>
+    /// Kurulum türü komut satırıyla belirlendi mi? (ör. yükseltilmiş kopyaya
+    /// "--mode=normal" ile devredildiğinde). Öyleyse tür seçme adımı gösterilmez.
+    /// </summary>
+    public bool ModeLocked { get; set; }
+
+    /// <summary>Sihirbaz karşılama sayfasını atlayarak mı başlasın?</summary>
+    public bool SkipWelcome { get; set; }
+
+    /// <summary>
+    /// Kurulum türünü değiştirir. Kullanıcı yolu elle değiştirmediyse, yol da
+    /// yeni türün varsayılanına geçer.
+    /// </summary>
+    public void SetPortableMode(bool portable)
+    {
+        if (PortableMode == portable) return;
+
+        var oldDefault = PortableMode ? PortableInstallPath : NormalInstallPath;
+        PortableMode = portable;
+
+        if (string.Equals(InstallPath, oldDefault, StringComparison.OrdinalIgnoreCase))
+            InstallPath = portable ? PortableInstallPath : NormalInstallPath;
+    }
+
+    private static string DefaultPortablePath(InstallManifest manifest)
+    {
+        // Setup.exe bir USB bellekteyse uygulama da oraya açılır; yazılamayan
+        // bir yerdeyse (ör. salt-okunur paylaşım) Belgeler klasörüne düş.
+        var setupDir = Path.GetDirectoryName(Environment.ProcessPath);
+        var baseDir = string.IsNullOrEmpty(setupDir) || setupDir.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            : setupDir;
+
+        return Path.Combine(baseDir, PathTokens.SanitizeFolderName(manifest.Product.Name));
+    }
+
     /// <summary>Lisans kabul edildi mi?</summary>
     public bool LicenseAccepted { get; set; }
 
@@ -57,6 +117,9 @@ public sealed class WizardContext : IDisposable
 
     /// <summary>Başlat Menüsü kısayolu oluşturulsun mu?</summary>
     public bool CreateStartMenuShortcut { get; set; }
+
+    /// <summary>Kurulum bitince uygulama başlatılsın mı?</summary>
+    public bool RunAfterInstall { get; set; }
 
     /// <summary>Windows ile otomatik başlatma kaydı oluşturulsun mu?</summary>
     public bool CreateAutoStart { get; set; }
@@ -69,9 +132,6 @@ public sealed class WizardContext : IDisposable
 
     /// <summary>Kurulum sırasında sessizce kurulacak eksik ön-gereksinimler.</summary>
     public List<PrerequisiteItem> MissingPrerequisites { get; } = [];
-
-    /// <summary>Kurulum bitince uygulama başlatılsın mı?</summary>
-    public bool RunAfterInstall { get; set; }
 
     /// <summary>Kurulum sonucu.</summary>
     public InstallOutcome Outcome { get; set; } = InstallOutcome.NotStarted;

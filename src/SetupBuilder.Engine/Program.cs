@@ -50,7 +50,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // --- Kaldırma modu (Adım 4'te doldurulacak) --------------------------
+        // --- Kaldırma modu ---------------------------------------------------
         // Kaldirma modu iki sekilde tetiklenir:
         //   1) "--uninstall" anahtari - registry UninstallString boyle cagirir
         //   2) Dosya adinin Uninstall.exe olmasi - kullanici cift tikladiginda
@@ -59,7 +59,29 @@ internal static class Program
         if (KaldirmaModuMu(args))
             return RunUninstall(args);
 
-        return RunSetup();
+        return RunSetup(args);
+    }
+
+    /// <summary>Kurulum türünü komut satırından belirler: "--mode=normal" veya "--mode=portable".</summary>
+    private const string ModeOption = "--mode=";
+
+    /// <summary>Karşılama sayfasını atlar (yükseltilmiş kopyaya devirde kullanılır).</summary>
+    private const string SkipWelcomeOption = "--skip-welcome";
+
+    /// <summary>Normal kurulumu yönetici yetkisiyle sürdürecek kopyanın argümanları.</summary>
+    internal const string ElevatedHandoffArguments = ModeOption + "normal " + SkipWelcomeOption;
+
+    /// <summary>"--mode=" değeri: true = taşınabilir, false = normal, null = belirtilmedi.</summary>
+    private static bool? ParseMode(string[] args)
+    {
+        foreach (var a in args)
+        {
+            if (!a.StartsWith(ModeOption, StringComparison.OrdinalIgnoreCase)) continue;
+            var value = a[ModeOption.Length..];
+            if (value.Equals("portable", StringComparison.OrdinalIgnoreCase)) return true;
+            if (value.Equals("normal", StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return null;
     }
 
     // Bu surec kaldirma modunda mi calisiyor?
@@ -76,7 +98,7 @@ internal static class Program
         return string.Equals(ad, ManifestConstants.UninstallerFileName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static int RunSetup()
+    private static int RunSetup(string[] args)
     {
         PayloadPackage package;
 
@@ -97,11 +119,19 @@ internal static class Program
             var manifest = package.Manifest;
             Strings.Initialize(manifest.Ui.Language);
 
+            // Taşınabilir mod yalnızca paket izin veriyorsa seçilebilir.
+            var presetPortable = ParseMode(args);
+            if (presetPortable == true && !manifest.Install.AllowPortableMode) presetPortable = null;
+
             // --- 2) Gerekliyse kendini yükselt -------------------------------
             // app.manifest 'asInvoker' olduğu için yetki kararını burada veriyoruz.
-            if (manifest.Install.Scope == InstallScope.PerMachine && !Elevation.IsElevated())
+            // Taşınabilir mod sunuluyorsa karar, kullanıcı türü seçene kadar ertelenir
+            // (InstallModePage): taşınabilir kurulum yönetici izni gerektirmez.
+            var deferElevation = manifest.Install.AllowPortableMode && presetPortable is null;
+            if (manifest.Install.Scope == InstallScope.PerMachine && presetPortable != true &&
+                !deferElevation && !Elevation.IsElevated())
             {
-                if (Elevation.RelaunchElevated())
+                if (Elevation.RelaunchElevated(string.Join(' ', args.Select(QuoteArgument))))
                     return 0;   // yükseltilmiş kopya devraldı; bu süreç sessizce çıkar
 
                 MessageBox.Show(Strings.Current.ElevationRequired, "Setup",
@@ -109,9 +139,18 @@ internal static class Program
                 return 5;   // ERROR_ACCESS_DENIED
             }
 
+            // --- 3a) Sessiz kurulum ------------------------------------------
+            if (args.Any(a => string.Equals(a, SilentOption, StringComparison.OrdinalIgnoreCase)))
+                return RunSilentInstall(package, args, presetPortable == true);
+
             // --- 3) Sihirbazı çalıştır ---------------------------------------
             using var icon = LoadProductIcon(package);
-            var context = new WizardContext(package);
+            var context = new WizardContext(package)
+            {
+                ModeLocked = presetPortable is not null,
+                SkipWelcome = args.Any(a => string.Equals(a, SkipWelcomeOption, StringComparison.OrdinalIgnoreCase))
+            };
+            if (presetPortable == true) context.SetPortableMode(true);
             using var host = new WizardHost(context, icon);
 
             Application.Run(host);
@@ -119,10 +158,52 @@ internal static class Program
             return context.Outcome switch
             {
                 InstallOutcome.Succeeded => 0,
+                InstallOutcome.HandedOff => 0,     // yükseltilmiş kopya devraldı
                 InstallOutcome.Cancelled => 1223,  // ERROR_CANCELLED
                 InstallOutcome.Failed => 1603,     // ERROR_INSTALL_FAILURE
                 _ => 1223
             };
+        }
+    }
+
+    private const string DirOption = "--dir=";
+
+    /// <summary>
+    /// Sihirbazsız kurulum: <c>Setup.exe /silent [--dir=klasör] [--mode=portable]</c>.
+    /// Varsayılan seçenekler kullanılır (kısayollar paketteki varsayılanlara göre),
+    /// lisans kabul edilmiş sayılır, kurulum klasöründen çalışan uygulamalar sormadan
+    /// kapatılır. Hata iletisi standart hata akışına yazılır.
+    /// Çıkış kodu: 0 başarılı, 1603 kurulum hatası.
+    /// </summary>
+    private static int RunSilentInstall(PayloadPackage package, string[] args, bool portable)
+    {
+        using var context = new WizardContext(package) { LicenseAccepted = true };
+        if (portable) context.SetPortableMode(true);
+
+        var dir = args.FirstOrDefault(a => a.StartsWith(DirOption, StringComparison.OrdinalIgnoreCase));
+        if (dir is not null)
+        {
+            var value = dir[DirOption.Length..].Trim().Trim('"');
+            if (value.Length > 0) context.InstallPath = Path.GetFullPath(PathTokens.Expand(value, context.Manifest));
+        }
+
+        try
+        {
+            if (!portable && context.Manifest.Install.CloseRunningApplications)
+            {
+                var running = RunningAppService.Find(context.InstallPath, context.Manifest.Install.AdditionalProcessesToClose);
+                if (running.Count > 0) RunningAppService.Close(running);
+            }
+
+            context.Record = new InstallService().Install(context, null, CancellationToken.None);
+            context.Outcome = InstallOutcome.Succeeded;
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            context.Outcome = InstallOutcome.Failed;
+            try { Console.Error.WriteLine(ex.Message); } catch (IOException) { }
+            return 1603;
         }
     }
 
@@ -229,6 +310,14 @@ internal static class Program
             return 5;
         }
 
+        // --- Kurulum dizininden çalışan uygulamaları kapat --------------------
+        // Açık bir exe/dll silinemez; kaldırma yarım kalır.
+        // Önce (varsa) eski kapatma kancası: uygulamaya kendini düzgünce kapatması
+        // için argüman gönderir (ör. sanal diski ayırma). Ardından kalanlar sorulur.
+        UninstallService.RunPreUninstallHook(record);
+        if (!CloseRunningForUninstall(record, silent))
+            return 1223;   // ERROR_CANCELLED
+
         IReadOnlyList<string> failures;
         Exception? failure;
 
@@ -270,6 +359,33 @@ internal static class Program
         return 0;
     }
 
+    /// <summary>
+    /// Kaldırmadan önce kurulum dizininden çalışan süreçleri kapatır.
+    /// Sessiz modda sormadan kapatır. false = kullanıcı vazgeçti.
+    /// </summary>
+    private static bool CloseRunningForUninstall(Core.Install.InstallationRecord record, bool silent)
+    {
+        // 1. aşamadaki Uninstall.exe bu sırada henüz çıkıyor olabilir; onu sayma.
+        var running = RunningAppService.Find(record.InstallPath)
+            .Where(a => !string.Equals(Path.GetFileName(a.Path), ManifestConstants.UninstallerFileName,
+                                       StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (running.Count == 0) return true;
+
+        if (!silent)
+        {
+            var answer = MessageBox.Show(
+                string.Format(Strings.Current.UninstallAppsRunningFormat, WizardHost.FormatApps(running)),
+                "Uninstall", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
+            if (answer != DialogResult.OK) return false;
+        }
+
+        // Kapatılamayanlar olursa devam edilir; silinemeyen dosyalar sonda raporlanır.
+        RunningAppService.Close(running);
+        return true;
+    }
+
     /// <summary>Çalışan exe'yi %TEMP% altına kopyalar ve kopyanın yolunu döner.</summary>
     private static string CopySelfToTemp()
     {
@@ -309,6 +425,9 @@ internal static class Program
             // Silinemezse %TEMP% temizliğine kalır; kritik değil.
         }
     }
+
+    private static string QuoteArgument(string arg)
+        => arg.Contains(' ') ? $"\"{arg}\"" : arg;
 
     /// <summary>"--source &lt;değer&gt;" biçimindeki bir seçeneğin değerini okur.</summary>
     private static string? GetOption(string[] args, string name)

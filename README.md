@@ -1,7 +1,7 @@
 # Custom Installer & Setup Builder
 
 Geliştiricilerin kendi uygulama çıktılarını tek bir dağıtılabilir `Setup.exe`
-haline getirmesini sağlayan .NET 8 araç zinciri.
+haline getirmesini sağlayan .NET 10 araç zinciri.
 
 ## Durum
 
@@ -19,13 +19,18 @@ haline getirmesini sağlayan .NET 8 araç zinciri.
 .\build\build-all.ps1
 
 # 2) Test uygulamasını yayınla
-.\samples\publish-demo.ps1
+.\samples\demo-yayinla.bat
 
 # 3) Builder'ı aç
 dotnet run --project src\SetupBuilder.App -c Release
 ```
 
 Ayrıntılı uçtan uca test turu için `docs/TESTING.md`.
+Tüm özellikler ve ekran görüntüleri için `OZELLIKLER.md`.
+
+Setup Builder'ın kendi kurulum paketi `build/kurulum/SetupBuilder-Kurulum.sbproj`
+projesiyle üretilir: `DAGITIM.bat` çalıştırın, ardından projeyi Builder'da açıp
+"Setup.exe Üret"e basın.
 
 ## Klasör yapısı
 
@@ -43,7 +48,7 @@ SetupBuilder/
 │   ├── TESTING.md               # uçtan uca test kılavuzu
 │   └── manifest.example.json    # örnek manifest çıktısı
 ├── samples/
-│   ├── publish-demo.ps1
+│   ├── demo-yayinla.bat
 │   └── DemoApp/                 # test için örnek hedef uygulama
 └── src/
     ├── SetupBuilder.Core/       # paylaşılan şema + payload biçimi
@@ -69,7 +74,7 @@ Ayrıntılar: `docs/ARCHITECTURE.md`.
 
 ## Gereksinimler
 
-- .NET 8 SDK (veya üzeri)
+- .NET 10 SDK (veya üzeri)
 - Windows 10/11
 - Visual Studio 2022 (17.8+) veya `dotnet` CLI
 
@@ -82,3 +87,8 @@ Ayrıntılar: `docs/ARCHITECTURE.md`.
 | Onarma / Değiştirme | Desteklenmiyor; registry'de `NoModify=1`, `NoRepair=1`. |
 | Yükseltme (upgrade) | Aynı `ProductCode` ile üzerine kurulum yapılır; eski dosyalar için ayrı temizlik yoktur. |
 | Çok dilli paket | Paket başına tek dil (`tr` / `en`). |
+
+## Lisans
+
+Apache License 2.0. Bkz. `LICENSE`, `NOTICE` ve üçüncü taraf bileşenler için
+`THIRD-PARTY-NOTICES.txt`.

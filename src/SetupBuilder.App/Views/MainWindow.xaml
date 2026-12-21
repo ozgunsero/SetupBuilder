@@ -11,12 +11,16 @@
 
         <!-- ================= Üst araç çubuğu ================= -->
         <Border DockPanel.Dock="Top" Background="#F3F3F3" BorderBrush="#DDDDDD" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" Margin="10,8">
-                <Button Content="Proje Aç" Command="{Binding OpenProjectCommand}" Padding="12,4" />
-                <Button Content="Projeyi Kaydet" Command="{Binding SaveProjectCommand}" Padding="12,4" Margin="8,0,0,0" />
-                <Separator Margin="12,0" />
-                <Button Content="Doğrula" Command="{Binding ValidateCommand}" Padding="12,4" />
-            </StackPanel>
+            <DockPanel Margin="10,8" LastChildFill="False">
+                <!-- Sağ üst: Hakkında (özellikler, lisans, üçüncü taraf yazılımlar) -->
+                <Button DockPanel.Dock="Right" Content="Hakkında" Click="OnAboutClick" Padding="12,4"
+                        ToolTip="Özellikler, Apache 2.0 lisansı ve üçüncü taraf yazılımlar" />
+
+                <Button DockPanel.Dock="Left" Content="Proje Aç" Command="{Binding OpenProjectCommand}" Padding="12,4" />
+                <Button DockPanel.Dock="Left" Content="Projeyi Kaydet" Command="{Binding SaveProjectCommand}" Padding="12,4" Margin="8,0,0,0" />
+                <Separator DockPanel.Dock="Left" Margin="12,0" />
+                <Button DockPanel.Dock="Left" Content="Doğrula" Command="{Binding ValidateCommand}" Padding="12,4" />
+            </DockPanel>
         </Border>
 
         <!-- ================= Alt durum çubuğu ================= -->
@@ -48,15 +52,9 @@
                 Grid icinde ONCE eklendigi icin altta kalir; TabControl
                 arka plani Transparent yapildigi icin de gorunur.
                 IsHitTestVisible=False olmazsa fare tiklamalarini yer.
-
-                Gorunurluk ayari  ->  Opacity
-                    0.06  cok soluk (eski varsayilan)
-                    0.14  varsayilan  - okunakli ama on plani bogmuyor
-                    0.22  belirgin
-                Boyut ayari  ->  Width
             -->
             <Image Source="/Assets/logo.png"
-                   Width="520" Stretch="Uniform" Opacity="0.12"
+                   Width="520" Stretch="Uniform" Opacity="0.14"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    Margin="0,24,0,0"
                    IsHitTestVisible="False"
@@ -157,6 +155,34 @@
                         <CheckBox Content="Uninstall.exe oluştur" IsChecked="{Binding CreateUninstaller}" />
                         <CheckBox Content="Kurulum sonunda 'uygulamayı çalıştır' seçeneği sun" IsChecked="{Binding OfferRunAfterInstall}" />
                         <CheckBox Content="Mevcut kurulumun üzerine yazmaya izin ver" IsChecked="{Binding AllowOverwriteExisting}" />
+                        <CheckBox Content="Kurulum/kaldırma öncesi çalışan uygulamayı kapat" IsChecked="{Binding CloseRunningApplications}" />
+                        <TextBlock Text="Ek kapatılacak süreçler (isteğe bağlı, ; ile ayırın)" Style="{StaticResource FieldLabel}"
+                                   IsEnabled="{Binding CloseRunningApplications}" />
+                        <TextBox Text="{Binding AdditionalProcessesToClose, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding CloseRunningApplications}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Kurulum klasöründen çalışan tüm süreçler kendiliğinden algılanır. Klasör dışında çalışan yardımcı süreçler (ör. AcmeTray.exe) için adlarını buraya yazın." />
+
+                        <TextBlock Text="Komutlar" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Uygulamanın kendi kaydını yapması için (bağlam menüsü, COM, dosya ilişkilendirme). Satır başına bir komut: &quot;dosya&quot; bağımsız değişkenler. Göreli dosya kurulum dizinine göre çözülür; {InstallDir} ve yukarıdaki jetonlar kullanılabilir. Komutlar pencere açmadan, kurulumla aynı yetkiyle çalışır; taşınabilir modda çalışmaz." />
+
+                        <TextBlock Text="Kurulumdan sonra çalıştır" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding PostInstallCommands, UpdateSourceTrigger=PropertyChanged}" Height="52"
+                                 AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" />
+                        <CheckBox Content="Komut başarısız olursa kurulumu geri alma (yok say)" IsChecked="{Binding PostInstallIgnoreFailure}" />
+
+                        <TextBlock Text="Kaldırmadan önce çalıştır" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding PreUninstallCommands, UpdateSourceTrigger=PropertyChanged}" Height="52"
+                                 AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" />
+                        <CheckBox Content="Komut başarısız olursa kaldırmaya devam et" IsChecked="{Binding PreUninstallIgnoreFailure}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Kurulum sonrası bir komut başarısız olursa kurulum geri alınır ve kaldırma komutları da çalıştırılır. Kullanımdaki (kilitli) dosyalar yükseltmede yeniden adlandırılıp kenara alınır; kaldırıcı onları da siler." />
+
+                        <TextBlock Text="Taşınabilir Kurulum" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Sihirbazda 'Taşınabilir (portable)' kurulum seçeneği sun" IsChecked="{Binding AllowPortableMode}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Açıksa Setup.exe, kullanıcıya Normal ve Taşınabilir kurulum arasında seçim yaptırır. Taşınabilir modda dosyalar seçilen klasöre (ör. USB bellek) çıkarılır; yönetici izni istenmez, kısayol, kayıt defteri girdisi ve Uninstall.exe oluşturulmaz. Kaldırmak için klasörü silmek yeterlidir." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -177,6 +203,15 @@
                                   IsChecked="{Binding StartMenuShortcutDefaultChecked}"
                                   IsEnabled="{Binding OfferStartMenuShortcut}" />
 
+                        <CheckBox Content="&quot;Windows ile başlat&quot; seçeneğini sun" IsChecked="{Binding OfferAutoStart}" Margin="0,12,0,0" />
+                        <CheckBox Content="   ↳ varsayılan olarak işaretli gelsin"
+                                  IsChecked="{Binding AutoStartDefaultChecked}"
+                                  IsEnabled="{Binding OfferAutoStart}" />
+                        <TextBlock Text="Başlangıç argümanları (isteğe bağlı, ör. --minimized)" Style="{StaticResource FieldLabel}"
+                                   IsEnabled="{Binding OfferAutoStart}" />
+                        <TextBox Text="{Binding AutoStartArguments, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding OfferAutoStart}" />
+
                         <TextBlock Text="Başlat Menüsü klasör adı" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding StartMenuFolderName}" />
                         <TextBlock Text="Boş bırakılırsa kısayol doğrudan Programlar köküne konur." Style="{StaticResource Hint}" />
@@ -186,27 +221,33 @@
                         <TextBlock Text="Boş bırakılırsa uygulama adı kullanılır." Style="{StaticResource Hint}" />
 
                         <TextBlock Text="Kaldırma Kısayolu" Style="{StaticResource SectionHeader}" />
-                        <TextBlock Style="{StaticResource Hint}"
-                                   Text="Başlat Menüsüne, uygulama kısayolunun yanına ayırt edici ikonuyla bir Kaldır kısayolu koyar." />
 
-                        <CheckBox Content="Başlat Menüsüne 'Kaldır' kısayolu ekle"
+                        <CheckBox Content="Başlat Menüsüne &quot;Kaldır&quot; kısayolu koy"
                                   IsChecked="{Binding CreateUninstallShortcut}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Uninstall.exe zaten kurulum klasörüne bırakılır; bu, kullanıcının onu Başlat Menüsünden de bulabilmesini sağlar." />
 
-                        <TextBlock Text="Kaldırma ikonu (.ico)" Style="{StaticResource FieldLabel}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Varsayılan" Width="80" Height="26" Margin="6,0,0,0"
-                                    Command="{Binding ResetUninstallIconCommand}"
-                                    IsEnabled="{Binding CreateUninstallShortcut}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
-                                    Command="{Binding BrowseUninstallIconCommand}"
-                                    IsEnabled="{Binding CreateUninstallShortcut}" />
-                            <TextBox Text="{Binding UninstallIconSourcePath}"
-                                     IsEnabled="{Binding CreateUninstallShortcut}" />
+                        <TextBlock Text="Kaldırma simgesi" Style="{StaticResource FieldLabel}" />
+
+                        <DockPanel IsEnabled="{Binding CreateUninstallShortcut}">
+                            <Border DockPanel.Dock="Left" Width="48" Height="48" Margin="0,0,12,0"
+                                    BorderBrush="#DDDDDD" BorderThickness="1" Background="#FAFAFA">
+                                <Image Source="{Binding UninstallIconPreview}" Stretch="Uniform" Margin="3"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Varsayılan" Width="90" Margin="6,0,0,0"
+                                            Command="{Binding ResetUninstallIconCommand}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}"
+                                            Command="{Binding BrowseUninstallIconCommand}" />
+                                    <TextBox Text="{Binding UninstallIconSourcePath}" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                           Text="Builder ile gelen hazır simge kullanılır. Kendi .ico dosyanızı da seçebilirsiniz." />
+                            </StackPanel>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}"
-                                   Text="Boş bırakılırsa kısayol Uninstall.exe'nin kendi ikonunu kullanır. Varsayılan, Builder ile gelen kırmızı kaldırma ikonudur." />
-                        <TextBlock Style="{StaticResource Hint}"
-                                   Text="NOT: Uninstall.exe dosyasının KENDİ ikonu Setup.exe ile aynı kalır. Sebebi, üretilmiş bir exe'nin PE kaynaklarını değiştirmenin payload ofsetlerini bozmasıdır; .lnk kısayolları ise hedeften bağımsız ikon taşıyabilir." />
 
                         <TextBlock Text="Lisans Anlaşması" Style="{StaticResource SectionHeader}" />
 
@@ -656,7 +697,7 @@
                         </DockPanel>
                         <TextBlock Text="Sihirbaz penceresi, kısayollar ve Program Ekle/Kaldır ikonu olarak kullanılır." Style="{StaticResource Hint}" />
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="NOT: Setup.exe dosyasının KENDİ ikonu bu değil, Engine şablonunun ikonudur. Onu değiştirmek için SETUP-IKON.bat kullanın." />
+                                   Text="NOT: Setup.exe dosyasının KENDİ simgesi bu değildir; onu Derleme sekmesindeki 'Setup.exe Simgesi' bölümünden seçin." />
 
                         <TextBlock Text="Karşılama görseli (opsiyonel)" Style="{StaticResource FieldLabel}" />
                         <DockPanel>

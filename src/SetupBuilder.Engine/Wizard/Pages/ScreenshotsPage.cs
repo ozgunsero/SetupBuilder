@@ -67,6 +67,9 @@ public sealed class ScreenshotsPage : WizardPage
         Controls.Add(bar);
     }
 
+    /// <summary>Taşınabilir "çıkar ve çalıştır" akışında tanıtım atlanır.</summary>
+    public override bool IsApplicable => !Context.PortableMode;
+
     public override string Title =>
         string.IsNullOrWhiteSpace(Context.Manifest.Ui.ScreenshotsTitle)
             ? Context.S.ScreenshotsTitle

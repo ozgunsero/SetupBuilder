@@ -23,7 +23,7 @@ public sealed class ShortcutsPage : WizardPage
         _startMenu.Visible = shortcuts.OfferStartMenuShortcut;
         _startMenu.CheckedChanged += (_, _) => Context.CreateStartMenuShortcut = _startMenu.Checked;
 
-        _autoStart = CreateCheckBox("Windows ile başlat");
+        _autoStart = CreateCheckBox(context.S.AutoStart);
         _autoStart.Dock = DockStyle.Top;
         _autoStart.Checked = context.CreateAutoStart;
         _autoStart.Visible = context.Manifest.Install.OfferAutoStart;
@@ -36,9 +36,9 @@ public sealed class ShortcutsPage : WizardPage
         Controls.Add(_desktop);
     }
 
+    /// <summary>Taşınabilir kurulumda kısayol oluşturulmaz.</summary>
+    public override bool IsApplicable => !Context.PortableMode;
+
     public override string Title => Context.S.ShortcutsTitle;
     public override string Subtitle => Context.S.ShortcutsSubtitle;
-
-    /// <summary>Bu, kurulumdan önceki son onay adımıdır; düğme "Kur" olur.</summary>
-    public override string? NextTextOverride => Context.S.Install;
 }

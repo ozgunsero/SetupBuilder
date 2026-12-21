@@ -9,9 +9,10 @@ namespace SetupBuilder.Core.Json;
 /// System.Text.Json kaynak üreteci (source generator) bağlamı.
 /// </summary>
 /// <remarks>
-/// Installer Engine tek dosya olarak yayınlandığı ve gelecekte trim edilebileceği için
-/// yansıma tabanlı (reflection) serileştirmeye güvenmiyoruz. Bu bağlam sayesinde
-/// serileştirme kodu derleme zamanında üretilir; modeller budanmaz.
+/// Installer Engine trim edilerek / tek dosya olarak yayınlanacağı için
+/// yansıma tabanlı (reflection) serileştirme GÜVENLİ DEĞİLDİR.
+/// Bu bağlam sayesinde serileştirme kodu derleme zamanında üretilir;
+/// trim sırasında modeller silinmez ve AOT ile de çalışır.
 /// </remarks>
 [JsonSourceGenerationOptions(
     WriteIndented = true,
@@ -27,7 +28,7 @@ public partial class ManifestJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>Manifest ve kurulum envanteri için tek okuma/yazma giriş noktası.</summary>
+/// <summary>Manifest okuma/yazma için tek giriş noktası.</summary>
 public static class ManifestSerializer
 {
     /// <summary>Manifest'i biçimlendirilmiş JSON metnine çevirir.</summary>
@@ -67,7 +68,6 @@ public static class ManifestSerializer
     {
         if (string.IsNullOrWhiteSpace(json))
             throw new InvalidDataException("install.log.json boş.");
-
         try
         {
             return JsonSerializer.Deserialize(json, ManifestJsonContext.Default.InstallationRecord)

@@ -8,9 +8,9 @@ namespace SetupBuilder.Core.Payload;
 /// <remarks>
 /// <para>
 /// <b>Sorun.</b> Bir PE dosyasının simgesi, kaynak (resource) bölümünde durur.
-/// Windows'un <c>UpdateResource</c> API'si simgeyi değiştirirken dosyayı
-/// baştan yazar; bölümler kayar, dosya boyutu değişir. Bizim Setup.exe'miz için
-/// bu ölümcüldür: (1) .NET tek-dosya paketi kendi iç ofsetlerini kaybeder,
+/// Windows'un <c>UpdateResource</c> API'si simgeyi değiştirirken dosyayı baştan
+/// yazar; bölümler kayar, dosya boyutu değişir. Bizim Setup.exe'miz için bu
+/// ölümcüldür: (1) .NET tek-dosya paketi kendi iç ofsetlerini kaybeder,
 /// (2) sonuna eklediğimiz payload'ın ofseti geçersizleşir. Sonuç: açılmayan exe.
 /// </para>
 /// <para>
@@ -23,10 +23,6 @@ namespace SetupBuilder.Core.Payload;
 /// <para>
 /// Simge grubunu tanımlayan <c>RT_GROUP_ICON</c> kaydına dokunmaya gerek yoktur:
 /// kare sayısı, ölçüler ve kare uzunlukları aynı kaldığı için içeriği hâlâ doğrudur.
-/// </para>
-/// <para>
-/// Yama, payload eklenmeden <b>önce</b> uygulanmalıdır (footer'daki SHA-256
-/// yalnızca payload'ı kapsar, ama sırayı sabit tutmak ileride sürprizleri önler).
 /// </para>
 /// </remarks>
 public static class IconResourcePatcher
@@ -93,7 +89,7 @@ public static class IconResourcePatcher
 
         if (icons.Count == 0)
             return new PatchResult(0, 0,
-                "Şablonda gömülü simge yok. Engine yeniden derlenmeli (SETUP-IKON.bat).");
+                "Şablonda gömülü simge yok. Engine yeniden derlenmeli.");
 
         int replaced = 0, skipped = 0;
 
@@ -132,7 +128,7 @@ public static class IconResourcePatcher
         var optional = coff + 20;
         var magic = ReadUInt16(stream, optional);
 
-        // PE32 (0x10B) ile PE32+ (0x20B) yalnızca veri dizinlerinin nerede
+        // PE32 (0x10B) ile PE32+ (0x20B) yalnizca veri dizinlerinin nerede
         // basladigi konusunda ayrisir: PE32+ 64 bitlik alanlar tasir.
         var dataDirectoryOffset = magic == 0x20B ? optional + 112 : optional + 96;
 
@@ -146,9 +142,9 @@ public static class IconResourcePatcher
         {
             var s = sectionTable + (i * 40);
             list.Add((
-                ReadUInt32(stream, s + 12),  // VirtualAddress
-                ReadUInt32(stream, s + 8),   // VirtualSize
-                ReadUInt32(stream, s + 20),  // PointerToRawData
+                ReadUInt32(stream, s + 12),   // VirtualAddress
+                ReadUInt32(stream, s + 8),    // VirtualSize
+                ReadUInt32(stream, s + 20),   // PointerToRawData
                 ReadUInt32(stream, s + 16))); // SizeOfRawData
         }
 
@@ -179,7 +175,7 @@ public static class IconResourcePatcher
     /// Kaynak ağacını gezerek RT_ICON altındaki tüm veri kayıtlarını toplar.
     /// </summary>
     /// <remarks>
-    /// Ağaç üç katmanlıdır: tür -> ad/kimlik -> dil. Kök düğümde yalnızca
+    /// Ağaç üç katmanlıdır: tür -&gt; ad/kimlik -&gt; dil. Kök düğümde yalnızca
     /// türü RT_ICON olan dala iniyoruz; altındaki her yaprak bir simge karesidir.
     /// </remarks>
     private static void CollectIconDataEntries(
@@ -257,7 +253,7 @@ public static class IconResourcePatcher
         var bitCount = BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
         var compression = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]);
 
-        // PNG olarak saklanmış kare burada "‰PNG" ile başlar; headerSize 40 tutmaz.
+        // PNG olarak saklanmış kare burada PNG imzasıyla başlar; headerSize 40 tutmaz.
         if (headerSize != BitmapInfoHeaderSize) return false;
         if (bitCount != 32 || compression != 0) return false;
 

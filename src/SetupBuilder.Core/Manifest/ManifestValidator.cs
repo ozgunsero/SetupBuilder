@@ -20,7 +20,9 @@ public static class ManifestValidator
     private static readonly Regex VersionPattern =
         new(@"^\d+(\.\d+){1,3}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>Manifest'i doğrular ve bulunan tüm sorunları döner. Boş liste = geçerli.</summary>
+    /// <summary>
+    /// Manifest'i doğrular ve bulunan tüm sorunları döner. Boş liste = geçerli.
+    /// </summary>
     public static IReadOnlyList<ValidationIssue> Validate(InstallManifest m)
     {
         ArgumentNullException.ThrowIfNull(m);
@@ -61,6 +63,10 @@ public static class ManifestValidator
             issues.Add(new("Install.Scope",
                 "Kullanıcıya özel kurulumda Program Files kullanılamaz; {LocalAppData} tercih edin."));
 
+        // --- Komutlar ---
+        ValidateCommands(m.Install.PostInstallCommands, "Install.PostInstallCommands", issues);
+        ValidateCommands(m.Install.PreUninstallCommands, "Install.PreUninstallCommands", issues);
+
         // --- Lisans ---
         if (m.License is { } lic && string.IsNullOrWhiteSpace(lic.AssetName))
             issues.Add(new("License.AssetName", "Lisans etkinken dosya adı boş olamaz."));
@@ -75,6 +81,19 @@ public static class ManifestValidator
             issues.Add(new("Ui.AccentColor", "Vurgu rengi #RRGGBB biçiminde olmalıdır."));
 
         return issues;
+    }
+
+    private static void ValidateCommands(List<InstallCommand>? commands, string field, List<ValidationIssue> issues)
+    {
+        if (commands is null) return;
+        for (var i = 0; i < commands.Count; i++)
+        {
+            var c = commands[i];
+            if (c is null || string.IsNullOrWhiteSpace(c.FileName))
+                issues.Add(new($"{field}[{i}]", "Komutun çalıştırılacak dosyası boş olamaz."));
+            else if (c.TimeoutSeconds is < 1 or > 3600)
+                issues.Add(new($"{field}[{i}]", "Zaman aşımı 1 ile 3600 saniye arasında olmalıdır."));
+        }
     }
 
     /// <summary>Kısayol: manifest geçerli mi?</summary>

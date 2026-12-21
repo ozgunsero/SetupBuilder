@@ -102,11 +102,18 @@ if exist "%ROOT%\assets\temalar" (
     echo   Hazir tema arka planlari kopyalandi.
 )
 
-rem Hazir kaldirma ikonunu pakete kopyala.
+rem Hazir kaldirma simgesi. Builder bunu exe'nin yaninda arar;
+rem bulamazsa kaldirma kisayolu Uninstall.exe'nin simgesine duser.
 if exist "%ROOT%\assets\uninstall.ico" (
     copy /y "%ROOT%\assets\uninstall.ico" "%OUT%\uninstall.ico" >nul
-    echo   Kaldirma ikonu kopyalandi.
+    echo   Hazir kaldirma simgesi kopyalandi.
 )
+
+rem Lisans (Apache 2.0) ve ucuncu taraf bildirimleri her dagitimda yer almali.
+for %%L in (LICENSE NOTICE THIRD-PARTY-NOTICES.txt) do (
+    if exist "%ROOT%\%%L" copy /y "%ROOT%\%%L" "%OUT%\%%L" >nul
+)
+echo   Lisans dosyalari kopyalandi.
 
 rem ============================================================
 echo.
@@ -123,6 +130,10 @@ set "NOT=%OUT%\KULLANIM.txt"
 >>"%NOT%" echo.
 >>"%NOT%" echo   SetupBuilder.exe      Arayuz. Bunu calistirin.
 >>"%NOT%" echo   temalar\              Hazir tema arka planlari. SILMEYIN.
+>>"%NOT%" echo   uninstall.ico         Kaldirma kisayolu simgesi. SILMEYIN.
+>>"%NOT%" echo   LICENSE               Apache License 2.0 lisans metni.
+>>"%NOT%" echo   NOTICE                Telif bildirimi.
+>>"%NOT%" echo   THIRD-PARTY-NOTICES.txt  Ucuncu taraf yazilim lisanslari.
 >>"%NOT%" echo   InstallerEngine.exe   Kurulum motoru sablonu.
 >>"%NOT%" echo                         SILMEYIN, TASIMAYIN, YENIDEN ADLANDIRMAYIN.
 >>"%NOT%" echo                         SetupBuilder.exe bunu yanindaki klasorde arar.

@@ -6,7 +6,7 @@ namespace SetupBuilder.Core.Install;
 /// temizlik yapar (tahmin yürütmez).
 /// </summary>
 /// <remarks>
-/// Kaldırma sırası önemlidir: registry -> kısayollar -> dosyalar -> klasörler
+/// Kaldırma sırası önemlidir: kısayollar -> registry -> dosyalar -> klasörler
 /// (klasörler en derinden köke doğru).
 /// </remarks>
 public sealed class InstallationRecord
@@ -44,21 +44,34 @@ public sealed class InstallationRecord
     /// <summary>Yazılan Uninstall registry anahtarının tam yolu (varsa).</summary>
     public string? UninstallRegistryKey { get; set; }
 
+    /// <summary>
+    /// Kaldırmadan önce çalıştırılacak komutlar (manifest'teki
+    /// <see cref="Manifest.InstallOptions.PreUninstallCommands"/> kopyası).
+    /// </summary>
+    public List<Manifest.InstallCommand> UninstallCommands { get; set; } = [];
+
+    /// <summary>
+    /// Yalnızca kurulum sırasında kullanılır: kurulum sonrası komutlar başladı mı?
+    /// Geri almada kaldırma komutlarının çalıştırılıp çalıştırılmayacağını belirler.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PostInstallCommandsStarted { get; set; }
+
     /// <summary>Kurulum zamanı (UTC).</summary>
     public DateTimeOffset InstalledAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
     /// <summary>Oluşturulduysa HKCU\...\Run altındaki otomatik başlatma kayıt adı.</summary>
     public string? AutoStartRegistryValueName { get; set; }
 
-    /// <summary>Kaldırma öncesi çalıştırılacak kapatma komutu yürütülebilir dosya yolu.</summary>
+    /// <summary>Eski kapatma kancası: kaldırma öncesi çalıştırılacak yürütülebilir dosya yolu.</summary>
     public string? PreUninstallExecutable { get; set; }
 
-    /// <summary>Kaldırma öncesi gönderilecek argümanlar.</summary>
+    /// <summary>Eski kapatma kancası: kaldırma öncesi gönderilecek argümanlar.</summary>
     public string? PreUninstallArguments { get; set; }
 
-    /// <summary>Kaldırma öncesi sonlanması beklenecek süreç adı.</summary>
+    /// <summary>Eski kapatma kancası: kaldırma öncesi sonlanması beklenecek süreç adı.</summary>
     public string? PreUninstallProcessName { get; set; }
 
-    /// <summary>Kaldırma öncesi maksimum bekleme süresi (saniye).</summary>
+    /// <summary>Eski kapatma kancası: maksimum bekleme süresi (saniye).</summary>
     public int PreUninstallTimeoutSeconds { get; set; } = 10;
 }

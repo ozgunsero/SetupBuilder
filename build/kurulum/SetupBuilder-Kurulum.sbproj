@@ -1,0 +1,163 @@
+{
+  "projectVersion": 3,
+  "manifest": {
+    "schemaVersion": 1,
+    "product": {
+      "name": "Setup Builder",
+      "publisher": "Ozgun Sero",
+      "version": "1.1.0",
+      "productCode": "5b3c9e2a-7d41-4f8e-9a6b-2c1d0e4f8a17",
+      "description": "Uygulamalar\u0131n\u0131z\u0131 tek dosyal\u0131k, temal\u0131 Setup.exe kurulum paketlerine d\u00F6n\u00FC\u015Ft\u00FCr\u00FCr.",
+      "iconAssetName": "app.ico",
+      "uninstallIconAssetName": "uninstall.ico"
+    },
+    "install": {
+      "defaultInstallPath": "{ProgramFiles}\\{ProductName}",
+      "allowUserPathChange": true,
+      "mainExecutable": "SetupBuilder.exe",
+      "scope": "PerMachine",
+      "architecture": "X64",
+      "registerInAddRemovePrograms": true,
+      "createUninstaller": true,
+      "createUninstallShortcut": true,
+      "offerRunAfterInstall": true,
+      "requiredDiskBytes": 0,
+      "allowOverwriteExisting": true,
+      "allowPortableMode": true
+    },
+    "shortcuts": {
+      "offerDesktopShortcut": true,
+      "desktopShortcutDefaultChecked": true,
+      "offerStartMenuShortcut": true,
+      "startMenuShortcutDefaultChecked": true,
+      "startMenuFolderName": "Setup Builder",
+      "shortcutDisplayName": "Setup Builder"
+    },
+    "license": {
+      "assetName": "LICENSE",
+      "format": "PlainText",
+      "requireAcceptance": false
+    },
+    "ui": {
+      "windowTitle": "Setup Builder Kurulumu",
+      "accentColor": "#1E6FD9",
+      "language": "tr",
+      "theme": {
+        "windowBackground": "#081426",
+        "headerBackground": "#081426",
+        "headerTitleColor": "#FFFFFF",
+        "headerSubtitleColor": "#A8C4E6",
+        "bodyTextColor": "#EAF2FB",
+        "mutedTextColor": "#93AAC6",
+        "footerBackground": "#060F1D",
+        "separatorColor": "#17273D",
+        "accentColor": "#4FA3F7",
+        "primaryButtonBackground": "#1E6FD9",
+        "primaryButtonForeground": "#FFFFFF",
+        "secondaryButtonBackground": "#14243A",
+        "secondaryButtonForeground": "#D9E6F5",
+        "headerImageFit": "Cover",
+        "headerImageOverlay": true,
+        "headerOverlayOpacity": 35,
+        "fullBackgroundImageAsset": "theme_02-derin-mavi.png",
+        "fullBackgroundImageFit": "Cover",
+        "fullBackgroundOverlayOpacity": 15,
+        "transparentChrome": true,
+        "backgroundImageFit": "Cover",
+        "titleFontFamily": "Segoe UI Semibold",
+        "titleFontSize": 17,
+        "titleBold": true,
+        "bodyFontFamily": "Segoe UI",
+        "bodyFontSize": 9.75,
+        "windowWidth": 760,
+        "windowHeight": 560,
+        "headerHeight": 150,
+        "buttonStyle": "Flat",
+        "buttonCornerRadius": 6,
+        "buttonHeight": 34,
+        "buttonWidth": 112,
+        "showHeaderIcon": true
+      },
+      "screenshots": [
+        {
+          "assetName": "shot01_builder-01-urun.png",
+          "caption": "\u00DCr\u00FCn bilgileri: ad, yay\u0131nc\u0131, s\u00FCr\u00FCm ve ProductCode"
+        },
+        {
+          "assetName": "shot02_builder-02-kaynak-kurulum.png",
+          "caption": "Kaynak klas\u00F6r, ana exe ve kurulum se\u00E7enekleri"
+        },
+        {
+          "assetName": "shot03_builder-03-kisayollar-lisans.png",
+          "caption": "K\u0131sayollar, kald\u0131rma k\u0131sayolu ve lisans"
+        },
+        {
+          "assetName": "shot04_builder-04-ekran-goruntuleri.png",
+          "caption": "Sihirbazda g\u00F6sterilecek tan\u0131t\u0131m g\u00F6rselleri"
+        },
+        {
+          "assetName": "shot05_builder-05-tema.png",
+          "caption": "Haz\u0131r temalar ve tam \u00F6zelle\u015Ftirilebilir renkler"
+        },
+        {
+          "assetName": "shot06_builder-07-derleme.png",
+          "caption": "Tek t\u0131kla Setup.exe \u00FCretimi"
+        },
+        {
+          "assetName": "shot07_hakkinda-1-ozellikler.png",
+          "caption": "A\u00E7\u0131k kaynak: Apache License 2.0"
+        }
+      ],
+      "screenshotsTitle": "Setup Builder\u0027a G\u00F6z At\u0131n",
+      "screenshotsSubtitle": "Kurulum paketinizi birka\u00E7 sekmede haz\u0131rlay\u0131n."
+    },
+    "payload": {
+      "compression": "Brotli",
+      "fileCount": 0,
+      "uncompressedBytes": 0
+    },
+    "builtAtUtc": "2026-10-19T18:36:52.4952202+00:00",
+    "builderVersion": "1.0.0"
+  },
+  "sourceDirectory": "D:\\Project\\SetupBuilder\\artifacts\\dagitim\\SetupBuilder",
+  "engineTemplatePath": "D:\\Project\\SetupBuilder\\artifacts\\engine\\win-x64\\InstallerEngine.exe",
+  "outputSetupPath": "D:\\Project\\SetupBuilder\\artifacts\\SetupBuilder-Setup-1.1.0.exe",
+  "iconSourcePath": "D:\\Project\\SetupBuilder\\src\\SetupBuilder.App\\app.ico",
+  "uninstallIconSourcePath": "D:\\Project\\SetupBuilder\\assets\\uninstall.ico",
+  "setupIconSourcePath": "D:\\Project\\SetupBuilder\\src\\SetupBuilder.App\\app.ico",
+  "licenseSourcePath": "D:\\Project\\SetupBuilder\\LICENSE",
+  "screenshots": [
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-01-urun.png",
+      "caption": "\u00DCr\u00FCn bilgileri: ad, yay\u0131nc\u0131, s\u00FCr\u00FCm ve ProductCode"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-02-kaynak-kurulum.png",
+      "caption": "Kaynak klas\u00F6r, ana exe ve kurulum se\u00E7enekleri"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-03-kisayollar-lisans.png",
+      "caption": "K\u0131sayollar, kald\u0131rma k\u0131sayolu ve lisans"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-04-ekran-goruntuleri.png",
+      "caption": "Sihirbazda g\u00F6sterilecek tan\u0131t\u0131m g\u00F6rselleri"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-05-tema.png",
+      "caption": "Haz\u0131r temalar ve tam \u00F6zelle\u015Ftirilebilir renkler"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\builder-07-derleme.png",
+      "caption": "Tek t\u0131kla Setup.exe \u00FCretimi"
+    },
+    {
+      "sourcePath": "D:\\Project\\SetupBuilder\\docs\\ekran-goruntuleri\\hakkinda-1-ozellikler.png",
+      "caption": "A\u00E7\u0131k kaynak: Apache License 2.0"
+    }
+  ],
+  "themeImages": {
+    "fullBackgroundImage": "D:\\Project\\SetupBuilder\\assets\\temalar\\02-derin-mavi.png"
+  },
+  "excludePatterns": "*.pdb"
+}

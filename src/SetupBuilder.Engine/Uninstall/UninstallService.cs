@@ -52,12 +52,15 @@ public static class UninstallService
 
         var failures = new List<string>();
 
-        // --- 0) Çalışan uygulamayı güvenli şekilde durdur (ör. sanal diski ayır) ---
-        if (!string.IsNullOrWhiteSpace(record.PreUninstallProcessName) &&
-            !string.IsNullOrWhiteSpace(record.PreUninstallExecutable))
+        // --- 0) Kaldırma öncesi komutlar -------------------------------------
+        // Uygulamanın kendi kaydını (COM, bağlam menüsü vb.) dosyalar hâlâ
+        // yerindeyken temizlemesi için. IgnoreFailure=false olan bir komut
+        // başarısız olursa kaldırma hiçbir şey silinmeden durur.
+        if (record.UninstallCommands is { Count: > 0 })
         {
-            progress?.Report(new("Çalışan uygulama güvenli şekilde kapatılıyor...", 2));
-            RunPreUninstallHook(record);
+            progress?.Report(new("Uygulama kaydı kaldırılıyor...", 2));
+            failures.AddRange(CommandRunner.RunAll(
+                record.UninstallCommands, null, record.InstallPath, cancellationToken: cancellationToken));
         }
 
         // --- 1) Registry -----------------------------------------------------
@@ -145,8 +148,18 @@ public static class UninstallService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private static void RunPreUninstallHook(InstallationRecord record)
+    /// <summary>
+    /// Eski kapatma kancası (manifest'te <c>PreUninstallArguments</c>): uygulama
+    /// çalışıyorsa ona kapatma argümanlarını gönderir, kapanmasını bekler,
+    /// süre dolarsa sonlandırır. Kanca tanımlı değilse hiçbir şey yapmaz.
+    /// </summary>
+    public static void RunPreUninstallHook(InstallationRecord record)
     {
+        ArgumentNullException.ThrowIfNull(record);
+        if (string.IsNullOrWhiteSpace(record.PreUninstallProcessName) ||
+            string.IsNullOrWhiteSpace(record.PreUninstallExecutable))
+            return;
+
         var procName = Path.GetFileNameWithoutExtension(record.PreUninstallProcessName!);
         var running = System.Diagnostics.Process.GetProcessesByName(procName);
         if (running.Length == 0)
@@ -179,12 +192,13 @@ public static class UninstallService
             foreach (var p in System.Diagnostics.Process.GetProcessesByName(procName))
             {
                 try { p.Kill(entireProcessTree: true); }
-                catch { }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 finally { p.Dispose(); }
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Kanca en iyi çaba ile çalışır; ardından RunningAppService kalanları ele alır.
         }
         finally
         {

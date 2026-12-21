@@ -72,11 +72,11 @@ public readonly struct PayloadFooter
             throw new ArgumentException($"Hedef en az {Size} bayt olmalıdır.", nameof(destination));
 
         destination[..Size].Clear();
-        Magic.CopyTo(destination);                                                 // 0..8
-        BinaryPrimitives.WriteInt64LittleEndian(destination[8..], PayloadOffset);   // 8..16
-        BinaryPrimitives.WriteInt64LittleEndian(destination[16..], PayloadLength);  // 16..24
-        Sha256.AsSpan().CopyTo(destination[24..]);                                 // 24..56
-        BinaryPrimitives.WriteInt32LittleEndian(destination[56..], FooterVersion);  // 56..60
+        Magic.CopyTo(destination);                                            // 0..8
+        BinaryPrimitives.WriteInt64LittleEndian(destination[8..], PayloadOffset);  // 8..16
+        BinaryPrimitives.WriteInt64LittleEndian(destination[16..], PayloadLength); // 16..24
+        Sha256.AsSpan().CopyTo(destination[24..]);                                     // 24..56
+        BinaryPrimitives.WriteInt32LittleEndian(destination[56..], FooterVersion); // 56..60
         BinaryPrimitives.WriteInt32LittleEndian(destination[60..], (int)Compression); // 60..64
     }
 
@@ -109,17 +109,14 @@ public readonly struct PayloadFooter
         using var sha = SHA256.Create();
         var buffer = new byte[81920];
         long remaining = length;
-
         while (remaining > 0)
         {
             var toRead = (int)Math.Min(buffer.Length, remaining);
             var read = stream.Read(buffer, 0, toRead);
             if (read <= 0) throw new EndOfStreamException("Payload beklenenden kısa.");
-
             sha.TransformBlock(buffer, 0, read, null, 0);
             remaining -= read;
         }
-
         sha.TransformFinalBlock([], 0, 0);
         return sha.Hash!;
     }
